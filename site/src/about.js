@@ -29,8 +29,8 @@ and runs courses.</p>
   closed.</li>
   <li><b>Ski runs:</b> downhill runs and lifts from OpenStreetMap, coloured by the difficulty it gives them: Mountain
   High, Mt. Baldy, Snow Summit, Bear Mountain, Snow Valley and Mt. Waterman, plus the Palm Springs tramway. Dashed lines are lifts it marks abandoned,
-  such as the Kratka Ridge single chair, and the old runs of Snow Forest above Big Bear Lake, which are traced by eye
-  along the cleared swaths in an aerial photo and only approximate. A run on the map is not a statement that an area is
+  such as the Kratka Ridge single chair, and the old runs of Kratka Ridge and of Snow Forest above Big Bear Lake, which
+  are traced by eye along the cleared swaths in an aerial photo and only approximate. A run on the map is not a statement that an area is
   open.</li>
   <li><b>Sun and shadows:</b> switch on the day clock and the terrain is lit from where the sun is at that hour on that
   date, with the shadows the ridges cast. The clock shows sunrise and sunset over a flat horizon and the sun's path

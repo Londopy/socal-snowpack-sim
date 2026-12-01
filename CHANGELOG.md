@@ -41,6 +41,7 @@ what appears on its GitHub release page.
 - Optional ski runs and lifts from OpenStreetMap, coloured by difficulty, for Mountain High, Mt. Baldy, Snow
   Summit, Bear Mountain, Snow Valley and Mt. Waterman, with abandoned lifts and the old Snow Forest runs dashed.
   The Palm Springs tramway is drawn as a lift.
+- The old runs of Kratka Ridge, traced from an aerial photo like Snow Forest's.
 
 ### Changed
 
