@@ -436,7 +436,10 @@ function showIncident(i, go = false) {
   $("incident-later").disabled = i === rows.length - 1;
   // a button that has just gone dead under the keyboard hands on to its opposite
   if (document.activeElement?.disabled) $(i ? "incident-earlier" : "incident-later").focus();
-  if (go && current && (current.kind === "region" || !groundFor(it.lat, it.lon))) lookAt([it.lat, it.lon, 5000, 0, 38]);
+  if (!go) return;
+  // on a phone the card is under the map, and the button that opened it further down still
+  $("incident-card").scrollIntoView({ block: "nearest" });
+  if (current && (current.kind === "region" || !groundFor(it.lat, it.lon))) lookAt([it.lat, it.lon, 5000, 0, 38]);
 }
 
 function buildIncidents() {
