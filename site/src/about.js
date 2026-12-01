@@ -64,6 +64,11 @@ and runs courses.</p>
   <li><b>Search:</b> the box at the top of the page finds a place by name and goes to it: the ${n} peaks, the other
   named summits, and every trailhead, trailhead parking area, campsite, picnic site, hut and ranger station on the
   map that has a name in OpenStreetMap. It knows only those lists, so a place missing from them is not found.</li>
+  <li><b>Measure:</b> the button under the zoom buttons lets you click points on the map and reads off the straight
+  line through them: its length, the climb and drop along it, the steepest ground under it and an elevation profile,
+  with the ground of 25&deg; and steeper marked in the Slope angle layer's colours. It reads the terrain as drawn, so
+  the figures sharpen as you zoom in, and at about 8 m a pixel they still smooth over cliffs and gullies. It is a ruler,
+  not a route.</li>
   <li><b>Trails and roads:</b> the USGS National Map's transportation data: highways, connecting roads, Forest Service
   roads, 4WD roads and trails. City streets are left out. A line here does not mean a road or trail is open, maintained
   or findable under snow. With Trails on, pointing the mouse at a trail shows the name the USGS has for it; about a
@@ -99,6 +104,7 @@ and runs courses.</p>
 the pointer. In a peak view, drag to orbit and right-drag or two fingers to pan. The buttons on the map turn it north up,
 switch between looking straight down and a tilted view, and zoom. Tab to the map and the arrow keys move it, Shift
 with an arrow turns or tilts it, and + and - zoom; once you click the map the arrows go back to stepping the day.
+While measuring from the keyboard, Enter adds the point under the cross in the middle of the map.
 Space plays and pauses, the arrow keys
 step a day (Shift for a week), 1-7 switch map layers, / goes to the search box, Esc closes a panel or the tour.</p>
 

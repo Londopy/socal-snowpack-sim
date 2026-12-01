@@ -55,6 +55,8 @@ what appears on its GitHub release page.
 - A search box that finds a peak, named summit, trailhead, campsite or the like by name and goes to it.
 - The map can be moved, turned, tilted and zoomed from the keyboard once it has the focus.
 - With Trails on, pointing at a trail shows its name.
+- A measuring tool: click points on the map for the distance, climb, drop and steepest ground along the line
+  through them, with an elevation profile.
 
 ### Changed
 

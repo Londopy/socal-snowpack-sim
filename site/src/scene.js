@@ -402,6 +402,8 @@ export class Scene {
       x: (v.x * 0.5 + 0.5) * el.clientWidth,
       y: (-v.y * 0.5 + 0.5) * el.clientHeight,
       visible: v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05,
+      // ahead of the camera, though it may be off to one side of the frame
+      front: v.z < 1,
     };
   }
 

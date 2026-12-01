@@ -217,6 +217,20 @@ h2, legend {
 .map-keys { position: absolute; left: 12px; right: 284px; bottom: 84px; width: fit-content; margin: 0; padding: 3px 9px; background: var(--paper); border: 1px solid var(--rule); font-size: 12.5px; }
 .frame:has(.slide-ctl:not([hidden])) .map-keys { left: 110px; }
 
+/* lines drawn over the map. Like its markers they keep the map's own ink and paper in both themes */
+.paths { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.paths path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.paths .measure .case { stroke: #f4f3ec; stroke-width: 5; }
+.paths .measure .line { stroke: #2b2a33; stroke-width: 2; stroke-dasharray: 1 5; }
+.paths .measure circle { fill: #f4f3ec; stroke: #2b2a33; stroke-width: 2; }
+.paths .dot { fill: #b23c25; stroke: #f4f3ec; stroke-width: 2; }
+.frame.measuring #map { cursor: crosshair; }
+/* a click on a peak's name while measuring is a point on the line, not a trip to its sheet */
+.frame.measuring .marker { pointer-events: none; }
+/* where Enter puts a point, for measuring from the keyboard */
+.aim { display: none; position: absolute; left: 50%; top: 50%; width: 21px; height: 21px; translate: -50% -50%; pointer-events: none; background: linear-gradient(#2b2a33, #2b2a33) center / 100% 1.5px no-repeat, linear-gradient(#2b2a33, #2b2a33) center / 1.5px 100% no-repeat; filter: drop-shadow(0 0 1px #f4f3ec) drop-shadow(0 0 1px #f4f3ec); }
+.frame.measuring #map.keys ~ .aim { display: block; }
+
 .markers { position: absolute; inset: 0; pointer-events: none; }
 .marker {
   position: absolute;
@@ -314,7 +328,7 @@ h2, legend {
   letter-spacing: 0.06em;
   cursor: pointer;
 }
-.mapctl button:not(.compass):hover { background: var(--ink); color: var(--paper); }
+.mapctl button:not(.compass):hover, .mapctl button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .mapctl button:not(.compass) svg { width: 14px; height: 14px; }
 .mapctl button:not(.compass) path { fill: currentColor; }
 #view-in { margin-bottom: -7.5px; }
@@ -391,6 +405,38 @@ h2, legend {
   font-size: 13.5px;
 }
 .slidebox h2 { font-size: 14px; margin-bottom: 4px; }
+/* cards for lines drawn on the map, beside the map's own buttons */
+.pathbox { grid-area: frame; align-self: start; justify-self: start; z-index: 3; margin: 13px 0 0 72px; width: min(296px, calc(100% - 86px)); display: grid; gap: 8px; }
+.pathbox:not(:has(.pathcard:not([hidden]))) { display: none; }
+.pathcard { background: var(--paper); border: 1.5px solid var(--ink); padding: 9px 12px 10px; font-size: 13.5px; }
+.pathcard h2 { font-size: 14px; margin-bottom: 4px; }
+.pathcard p { margin: 0 0 8px; }
+.path-hint.keys-only { display: none; }
+.sheet:has(#map.keys) .path-hint.keys-only { display: block; }
+.path-stats { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; margin: 0 0 8px; }
+.path-stats dt { color: var(--ink-2); }
+.path-stats dd { margin: 0; text-align: right; }
+.path-chart svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; cursor: crosshair; }
+.path-chart .ground { fill: var(--ink); fill-opacity: 0.14; }
+.path-chart .top { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+.path-chart .base { stroke: var(--ink); stroke-width: 1; }
+.path-chart .cursor { stroke: var(--red); stroke-width: 1.5; }
+.path-chart p { margin: 3px 0 6px; font-size: 12.5px; }
+.path-note { color: var(--ink-2); font-size: 12.5px; line-height: 1.4; }
+.slope-key i { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 6px; vertical-align: -1px; }
+.slope-key i:first-child { margin-left: 0; }
+.path-nav { display: flex; gap: 6px; }
+.path-nav button {
+  border: 1.5px solid var(--ink);
+  background: transparent;
+  padding: 5px 10px 4px;
+  font: 600 12.5px var(--cond);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.path-nav button:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+.path-nav button:disabled { opacity: 0.45; cursor: default; }
 .slidebox p { margin: 0 0 8px; }
 .slide-note { color: var(--ink-2); font-size: 12.5px; }
 .slide-result:empty { display: none; }
@@ -718,7 +764,7 @@ table.peaks tbody tr:hover { background: var(--red-soft); }
   .title { order: 1; }
   .frame { order: 2; height: 62dvh; flex: none; }
   /* on phones and tablets the tour card joins the page under the map, so it never covers the timeline */
-  .tour-card, .slidebox { order: 3; position: static; width: auto; margin: 10px 10px 0; }
+  .tour-card, .slidebox, .pathbox { order: 3; position: static; width: auto; margin: 10px 10px 0; }
   .strip { order: 4; }
   .legend { order: 5; }
   .index { order: 6; }

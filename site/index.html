@@ -54,6 +54,8 @@
 
       <main class="frame" id="frame">
         <canvas id="map" tabindex="0" role="application" aria-label="3D terrain map. Arrow keys move it, Shift with an arrow turns or tilts it, plus and minus zoom."></canvas>
+        <svg class="paths" id="paths" aria-hidden="true"></svg>
+        <i class="aim" aria-hidden="true"></i>
         <div class="markers" id="markers"></div>
         <div class="mapctl" id="mapctl">
           <button type="button" class="compass" id="view-north" aria-label="Turn the map north up" title="North up">
@@ -62,6 +64,7 @@
           <button type="button" id="view-tilt"></button>
           <button type="button" id="view-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2 H9 V7 H14 V9 H9 V14 H7 V9 H2 V7 H7 Z" /></svg></button>
           <button type="button" id="view-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7 H14 V9 H2 Z" /></svg></button>
+          <button type="button" id="measure-toggle" aria-pressed="false" aria-label="Measure a line on the map" title="Measure a line"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 14.7 a2.1 2.1 0 1 1 1.3 -3.5 L11.2 4.7 a2.1 2.1 0 1 1 1.1 1.1 L5.8 12.3 a2.1 2.1 0 0 1 -2.4 2.4 Z" /></svg></button>
         </div>
         <div class="scale" id="scale" aria-hidden="true"><div class="bar"></div><span id="scale-label"></span></div>
         <p class="sheet-note" id="sheet-note">34 peaks &middot; 3 ranges</p>
@@ -93,6 +96,23 @@
             <a href="https://github.com/Londopy/socal-snowpack-sim#readme">README</a>, with the same figures as still images.</p>
         </div>
       </main>
+
+      <div class="pathbox" id="pathbox">
+        <section class="pathcard" id="measure" hidden aria-labelledby="measure-h">
+          <h2 id="measure-h">Measure</h2>
+          <p class="path-hint" id="measure-hint" aria-live="polite"></p>
+          <p class="path-hint keys-only">With the map focused, Enter adds the point under the cross.</p>
+          <dl class="path-stats" id="measure-stats" hidden></dl>
+          <p class="path-hint" id="measure-off" hidden>Part of this line is off the sheet and is left out.</p>
+          <div class="path-chart" id="measure-chart" hidden></div>
+          <p class="path-note" id="measure-note" hidden><span class="slope-key"><i style="background: #f6e58d"></i>25&deg;<i style="background: #f0932b"></i>30&deg;<i style="background: #d63031"></i>35&deg;<i style="background: #6c1d6f"></i>45&deg; and steeper ground under the line.</span> Straight between your points, not a route. Zoom in for a closer reading.</p>
+          <div class="path-nav">
+            <button type="button" id="measure-undo">Undo</button>
+            <button type="button" id="measure-clear">Clear</button>
+            <button type="button" id="measure-done">Done</button>
+          </div>
+        </section>
+      </div>
 
       <aside class="legend" id="legend" aria-label="Legend">
         <div class="tabs" role="tablist" aria-label="Panels">
