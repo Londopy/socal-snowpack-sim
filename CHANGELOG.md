@@ -34,6 +34,7 @@ what appears on its GitHub release page.
 - On the Mt. Baldy sheet, optional routes that stay outside the current area closure, with the approximate
   outline of the closed area. They are traced, not GPS tracks, and marked as not for navigation.
 - A notice of the Mt. Baldy area closure (Forest Order 05-01-26-15) that takes itself down when the order ends.
+  While it is up, its Show on map button hatches the approximate closed area on any map.
 - A preview image and description when the site's link is shared.
 - The latitude, longitude and elevation under the mouse, shown on the map.
 - Page views are counted with GoatCounter, which sets no cookies. About says what is sent.
@@ -45,11 +46,13 @@ what appears on its GitHub release page.
   The Palm Springs tramway is drawn as a lift.
 - The old runs of Kratka Ridge, traced from an aerial photo like Snow Forest's.
 - Kratka Ridge and Snow Forest are named on the map, with when they closed, while Ski runs is on.
+- A Trailheads, parking, camps switch: trailheads, parking by them, campsites, picnic sites, huts and ranger stations
+  from OpenStreetMap, each with a small symbol.
 - A Named peaks switch: the summits the USGS has a name for, with their heights, not only the 34 modelled.
 
 ### Changed
 
-- The lidar hillshade layer is now Hillshade and works on the three-ranges map, shaded from the terrain there.
+- The lidar hillshade layer works on the three-ranges map, shaded from the terrain where there is no lidar image.
   It used to be greyed out until a peak was open.
 - On the three-ranges map a drag now moves the map and a right-drag turns it. Peak views still orbit.
 - The three-ranges map eases from 2.2x vertical exaggeration to true scale as you zoom in.

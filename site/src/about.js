@@ -17,15 +17,17 @@ and runs courses.</p>
   about 8 m. Around Mt. Baldy and Baldy Bowl a finer level is built into the site: USGS lidar terrain drawn at about 4 m,
   with a 1 m aerial photo and 1 m lidar shading. Peak views are true scale; the overview is stretched vertically so the ranges read, and eases back to true
   scale as you close in.</li>
-  <li><b>Hillshade:</b> in a peak view, the lidar hillshade rendered by the USGS 3DEP elevation service, which uses 1 m
+  <li><b>Lidar hillshade:</b> in a peak view, the lidar hillshade rendered by the USGS 3DEP elevation service, which uses 1 m
   lidar wherever it has been flown; the painted relief borrows its fine detail. On the three-ranges map only the ground
   round Mt. Baldy has a lidar image, so elsewhere the same grey shading is worked out from the terrain on screen.</li>
   <li><b>Satellite and topo:</b> USGS National Map imagery and topo basemaps, loaded live.</li>
   <li><b>Routes</b> (on the Mt. Baldy sheet): approaches that stay outside the Mt. Baldy area closure, Forest Order
-  05-01-26-15, in effect Dec 1, 2026 to Apr 30, 2027 unless lifted early. They and the outline of the closed area come
+  05-01-26-15, in effect Dec 1, 2026 to Apr 30, 2027 unless lifted early. They and the closed area, which is hatched in red, come
   from the <a href="https://londo.me/baldy-closure-routes/">Mt. Baldy closure routes</a> project. Most are traced by
   computer on a lidar elevation model. They are not GPS tracks and not for navigation: a traced line can cross cliffs,
-  cornices and avalanche paths. The outline is an approximation; the Forest Service's
+  cornices and avalanche paths. While the order is in effect the notice at the top of the page, until it is dismissed, has a Show on map
+  button that hatches the closed area on any map. The hatched area is an approximation, and takes in the ski area and
+  the strip along Mt. Baldy Road that the order leaves open; the Forest Service's
   <a href="https://www.fs.usda.gov/r05/angeles/alerts/mt-baldy-conditions">Exhibit B map</a> is the authority on what is
   closed.</li>
   <li><b>Ski runs:</b> downhill runs and lifts from OpenStreetMap, coloured by the difficulty it gives them: Mountain
@@ -52,6 +54,9 @@ and runs courses.</p>
   beside the 34 the model covers, each moved to the highest ground within 150 m of its listed point and given that
   ground's height. Where the USGS lists a name at several points, only the highest is shown, and peaks with only an
   unofficial name are not in its list. A name is not a route: nothing here says a peak can be reached or skied.</li>
+  <li><b>Trailheads, parking, camps:</b> trailheads, parking that serves one, named campsites and picnic sites, huts and ranger
+  stations, from OpenStreetMap. A symbol on the map does not mean a place is open, has space or can be reached in
+  winter; many of these roads are gated when it snows.</li>
   <li><b>Trails and roads:</b> the USGS National Map's transportation data: highways, connecting roads, Forest Service
   roads, 4WD roads and trails. City streets are left out. A line here does not mean a road or trail is open, maintained
   or findable under snow.</li>
@@ -98,8 +103,9 @@ here, the page title and your screen width.</p>
   Map. US Government works, public domain.</li>
   <li>Aerial photo around Mt. Baldy: USGS NAIP Plus, which is USDA NAIP and USGS high-resolution orthoimagery. Public
   domain.</li>
-  <li>Ski runs and lifts: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, under the
-  Open Database License. That one data file keeps that licence.</li>
+  <li>Ski runs and lifts, and trailheads, campsites and the like: &copy;
+  <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, under the Open Database License.
+  Those two data files keep that licence.</li>
   <li>Summit names: USGS Geographic Names Information System. Public domain.</li>
   <li>Trails and roads: USGS The National Map, National Transportation Dataset, built on U.S. Census Bureau TIGER/Line and
   U.S. Forest Service data. Public domain.</li>
