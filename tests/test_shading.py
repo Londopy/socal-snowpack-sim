@@ -29,3 +29,10 @@ def test_bands_the_dem_never_reaches_are_nan():
     h = horizon_by_zone(*north_wall(), RES, BAND_EDGES_M)
     assert np.isnan(h[3:]).all()
     assert np.isnan(h[0, 4]).all()   # no south-facing cells at all
+
+
+def test_mask_limits_cells():
+    dem, slope, aspect = north_wall()
+    h = horizon_by_zone(dem, slope, aspect, RES, BAND_EDGES_M, mask=dem >= 2300.0)
+    assert np.isnan(h[0]).all()
+    assert np.isfinite(h[1, 0]).all()

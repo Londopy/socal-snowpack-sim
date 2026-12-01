@@ -15,7 +15,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from matplotlib.colors import LightSource, ListedColormap, BoundaryNorm
 
-from peaks import PEAKS
+from socal_snowpack.peaks import PEAKS
+from socal_snowpack.terrain import ZONE_DROP_M, ZONE_RADIUS_M, zone_mask
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 DATA = os.path.join(ROOT, "data")
@@ -29,8 +30,6 @@ ASP = R["aspects"]
 EDGES = np.array(R["band_edges_m"])
 NB = len(EDGES) - 1
 BAND_SHORT = ["%.1f-%.1fk" % (a * 3.28084 / 1000, b * 3.28084 / 1000) for a, b in zip(EDGES[:-1], EDGES[1:])]
-ZONE_RADIUS_M = 1500.0
-ZONE_DROP_M = 750.0
 KEYS = ["storm", "wind", "wet", "persistent", "any", "ice", "ft", "corn", "snow"]
 FT = 3.28084
 
@@ -61,11 +60,9 @@ def slope_map(ax, dem, slope, res, peak, name):
 
 def peak_stats(slug, name, rng):
     dem, slope, aspect, res, peak = load(slug)
-    rr, cc = np.indices(dem.shape)
-    dist = np.hypot(rr - peak[0], cc - peak[1]) * res
     top = dem[int(peak[0]), int(peak[1])]
+    zone = zone_mask(dem, res, peak, EDGES[0])
     floor = max(EDGES[0], top - ZONE_DROP_M)
-    zone = (dist <= ZONE_RADIUS_M) & (dem >= floor)
     abin = ((aspect + 22.5) // 45).astype(int) % 8
     band = np.clip(np.digitize(dem, EDGES) - 1, 0, NB - 1)
     s = slope[zone]

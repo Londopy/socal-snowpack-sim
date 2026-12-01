@@ -19,12 +19,13 @@ from PIL import Image
 from socal_snowpack import daily, solar, weather
 from socal_snowpack.grid import ASP_NAMES, BAND_EDGES_M, BAND_NAMES, MID, NDAYS, PROBLEMS
 from socal_snowpack.params import load_params
-from peaks import PEAKS
-from terrain import HALF_WIDTH_M, fetch_tile, tile_xy
+from socal_snowpack.peaks import PEAKS
+from socal_snowpack.terrain import HALF_WIDTH_M, fetch_tile, tile_xy
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "site", "public", "data")
 CACHE = os.path.join(ROOT, "data", "lidar")
+TILES = os.path.join(ROOT, "data", "tiles")
 R_EARTH = 6378137.0
 GRID = 512
 REGION_ZOOM = 10
@@ -50,7 +51,7 @@ def mosaic(x0, y0, x1, y1, z):
     lat1, lon1 = unmerc(x1, y0)
     tx0, ty0 = (int(v) for v in tile_xy(lat0, lon0, z))
     tx1, ty1 = (int(v) for v in tile_xy(lat1, lon1, z))
-    dem = np.vstack([np.hstack([fetch_tile(tx, ty, z) for tx in range(tx0, tx1 + 1)])
+    dem = np.vstack([np.hstack([fetch_tile(tx, ty, z, TILES) for tx in range(tx0, tx1 + 1)])
                      for ty in range(ty0, ty1 + 1)])
     world = 2 * math.pi * R_EARTH
     scale = 256 * 2 ** z / world

@@ -12,6 +12,8 @@ what appears on its GitHub release page.
 - The model is now an importable package, `socal_snowpack`, with every threshold in `params.toml`.
 - An hourly version of the model with a layer stack, terrain shading and a snow-level uncertainty
   band, checked against the daily model over 30 simulated winters.
+- The peak list and the terrain download are part of the package (`socal_snowpack.peaks`,
+  `socal_snowpack.terrain`), so other projects can use them.
 
 ### Fixed
 

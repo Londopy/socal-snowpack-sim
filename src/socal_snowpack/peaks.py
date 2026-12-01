@@ -1,6 +1,6 @@
 """Peaks analysed, grouped by touring area.
 
-Coordinates are approximate. terrain.py snaps each one to the highest DEM cell
+Coordinates are approximate. src/terrain.py snaps each one to the highest DEM cell
 within 150 m and compares that elevation with the listed one, so a wrong
 coordinate shows up as a mismatch instead of silently analysing the wrong hill.
 """
@@ -42,3 +42,11 @@ PEAKS = [
     ("jean", "Jean Peak", "San Jacinto", 33.8062, -116.6790, 10670),
     ("marion", "Marion Mountain", "San Jacinto", 33.7959, -116.6867, 10362),
 ]
+
+
+def in_area(area):
+    """The peaks of one touring area, in list order."""
+    found = [p for p in PEAKS if p[2] == area]
+    if not found:
+        raise ValueError(f"no area named {area!r}; areas are {sorted({p[2] for p in PEAKS})}")
+    return found
