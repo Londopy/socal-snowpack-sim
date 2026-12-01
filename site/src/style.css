@@ -129,6 +129,37 @@ h1 {
 .tools button:hover, .region-link:hover, .tour-nav button:hover, .close:hover, .winters button:hover { background: var(--ink); color: var(--paper); }
 .tools button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 
+.search { position: relative; display: flex; }
+.search input {
+  width: 240px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  padding: 5px 10px 4px;
+  font-size: 14.5px;
+}
+.search input::placeholder { color: var(--ink-2); opacity: 1; }
+.search ul {
+  position: absolute;
+  z-index: 9;
+  top: calc(100% + 4px);
+  left: 0;
+  width: max(100%, 330px);
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+}
+.search li { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 5px 10px; font-size: 14.5px; cursor: pointer; }
+.search li span:last-child { flex: none; font-size: 13px; color: var(--ink-2); }
+.search li[aria-selected="true"], .search li[aria-selected="true"] span:last-child { background: var(--ink); color: var(--paper); }
+.search li[aria-disabled="true"] { cursor: default; color: var(--ink-2); }
+@media (hover: hover) {
+  .search li:not([aria-disabled]):hover { background: var(--red-soft); }
+  .search li[aria-selected="true"]:hover { background: var(--ink); }
+}
+
 h2, legend {
   font: 600 13px var(--cond);
   letter-spacing: 0.14em;
@@ -236,6 +267,11 @@ h2, legend {
 .marker.ski { pointer-events: none; cursor: default; font-weight: 500; }
 .marker.ski::after { display: none; }
 .marker.ski span { padding-bottom: 2px; border-bottom: 2px dashed #e8590c; }
+/* the place the search box went to: its name always shows, in the colour of the peak in view */
+.marker.found { pointer-events: none; cursor: default; color: #b23c25; z-index: 2; }
+.marker.found::after { border-bottom-color: #b23c25; }
+.marker.found.place::after { box-shadow: 0 0 0 2px #b23c25; }
+.marker.found span { visibility: visible; }
 .marker span::after {
   content: "";
   position: absolute;
@@ -660,6 +696,7 @@ table.peaks tbody tr:hover { background: var(--red-soft); }
   .legend { padding-right: 20px; }
   .strip { padding-right: 20px; }
   .panel { left: 200px; }
+  .search input { width: 212px; }
   .tour-card { left: 220px; }
   .slidebox { width: 250px; font-size: 13px; }
 }
@@ -675,7 +712,9 @@ table.peaks tbody tr:hover { background: var(--red-soft); }
   .legend { order: 5; }
   .index { order: 6; }
   .title { grid-template-columns: 1fr; padding: 14px 16px 10px; row-gap: 4px; }
-  .tools { grid-column: 1; grid-row: auto; justify-self: start; }
+  .tools { grid-column: 1; grid-row: auto; flex-wrap: wrap; }
+  .search { flex: 1 1 100%; }
+  .search input, .search ul { width: 100%; }
   .sub { font-size: 14px; }
   .frame { margin: 0 10px; }
   .strip { grid-template-columns: 1fr; gap: 8px; padding: 10px 16px; }
