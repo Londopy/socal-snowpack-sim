@@ -1024,7 +1024,9 @@ function mapKey(e) {
   if (!arrow && !zoom) return false;
   const k = e.repeat ? 0.25 : 1;
   const under = scene.tween && scene.tween === keyMove;
-  const goal = under ? keyGoal : { at: c.target.clone(), azimuth: c.getAzimuthalAngle(), polar: c.getPolarAngle(), distance: c.getDistance() };
+  // read off the camera itself: the controls' own angles are a frame behind a move just made
+  const now = new THREE.Spherical().setFromVector3(scene.camera.position.clone().sub(c.target));
+  const goal = under ? keyGoal : { at: c.target.clone(), azimuth: now.theta, polar: now.phi, distance: now.radius };
   if (zoom) goal.distance = THREE.MathUtils.clamp(goal.distance * zoom ** k, c.minDistance, c.maxDistance);
   else if (e.shiftKey) {
     goal.azimuth -= arrow[0] * k * THREE.MathUtils.degToRad(15);
@@ -1033,6 +1035,9 @@ function mapKey(e) {
     const step = goal.distance * 0.1 * k;
     goal.at.x = THREE.MathUtils.clamp(goal.at.x + (arrow[0] * Math.cos(goal.azimuth) - arrow[1] * Math.sin(goal.azimuth)) * step, -current.width / 2, current.width / 2);
     goal.at.z = THREE.MathUtils.clamp(goal.at.z - (arrow[0] * Math.sin(goal.azimuth) + arrow[1] * Math.cos(goal.azimuth)) * step, -current.depth / 2, current.depth / 2);
+    // on the ranges map the point in view rides the ground. A held key never lets the roaming
+    // code put it back there between moves, so the move has to take it there
+    if (current.kind === "region") goal.at.y = groundAt(goal.at.x, goal.at.z) * regionExag(goal.distance);
   }
   swing({ azimuth: goal.azimuth, polar: goal.polar, distance: goal.distance, move: goal.at.clone().sub(c.target) }, KEY_MS);
   keyGoal = goal;
@@ -1056,6 +1061,8 @@ function buildMapKeys() {
     e.preventDefault();
     e.stopPropagation();
   });
+  // the peak list alone is three dozen tab stops ahead of the map
+  $("skip-map").addEventListener("click", () => map.focus());
 }
 
 // the tilt button names the view it switches to
