@@ -33,6 +33,7 @@ class Hourly:
     swe_mm: np.ndarray
     liquid_mm: np.ndarray
     runoff_mm: np.ndarray
+    water_mm: np.ndarray  # melt plus rain reaching the snow this hour
     cycle: np.ndarray
 
 
@@ -185,7 +186,7 @@ def _indices(s, water, e, snow, p):
     loose = q.loose_base + q.loose_new * newish
     wet = np.clip(water / h.wet_water_full_mm, 0, 1) * loose
     wet = np.maximum(wet, q.wet_new_weight * newish * (e > q.wet_new_sun_wm2))
-    no_refreeze = s.thaw_h > h.no_refreeze_h
+    no_refreeze = s.warm_h >= h.no_refreeze_h
     wet = np.where((s.mf_cycles >= q.corn_cycles) & ~no_refreeze, wet * q.corn_wet_factor, wet)
     wet = np.where(no_refreeze, wet * q.no_refreeze_factor, wet)
 
@@ -254,6 +255,7 @@ def step(s, f, p, horizon=None):
         if v is not None and np.isnan(v).any():
             raise ValueError(f"forcing {name} has NaN")
     t_c = np.broadcast_to(f.t_c, s.new_mm.shape)
+    s = replace(s, warm_h=np.where(t_c > 0, s.warm_h + 1, 0.0))
     snow, rain = _split(s, f, p)
     s = _snowfall(s, snow, p)
     s, scour = _wind(s, f, p)
@@ -266,5 +268,5 @@ def step(s, f, p, horizon=None):
     surface = _surface(s, rain, runoff, scour, p)
     out = Hourly(storm=storm, wind=wind, wet=wet, persistent=pers, ice=(surface == ICE).astype(float),
                  surface=surface, snow_mm=snow, swe_mm=s.swe_mm.sum(axis=0),
-                 liquid_mm=top_value(s.liquid_mm, top(s)), runoff_mm=runoff, cycle=cycle)
+                 liquid_mm=top_value(s.liquid_mm, top(s)), runoff_mm=runoff, water_mm=water, cycle=cycle)
     return _age(s), out

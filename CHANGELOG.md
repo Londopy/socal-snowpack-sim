@@ -11,7 +11,9 @@ what appears on its GitHub release page.
 
 - The model is now an importable package, `socal_snowpack`, with every threshold in `params.toml`.
 - An hourly version of the model with a layer stack, terrain shading and a snow-level uncertainty
-  band, checked against the daily model over 30 simulated winters.
+  band, checked against the daily model over 30 simulated winters for storm days, wet days and
+  north-facing ice days at 8,500-9,500 ft. Each hour reports the melt and rain reaching its
+  snow (`water_mm`).
 - The peak list and the terrain download are part of the package (`socal_snowpack.peaks`,
   `socal_snowpack.terrain`), so other projects can use them.
 - A Baldy Bowl close-up on 3 m USGS terrain with a drawn slab release. It plays only when the model flags the

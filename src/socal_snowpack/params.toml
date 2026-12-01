@@ -167,6 +167,8 @@ wet_liquid_mm = 0.8
 rain_wet_mm_h = 0.2
 wet_water_full_mm = 2.0      # water per hour for a full wet index
 wet_recent_h = 24.0          # the daily model's "wetted today"
-no_refreeze_h = 24.0         # thawed this long without refreezing
+no_refreeze_h = 24.0         # air above freezing for this hour and this many before it, less one.
+                             # The daily model asks whether the day's low stayed above 0 C; an hourly
+                             # step can only look back, so a warm day after a cold evening is not counted
 powder_max_age_h = 72.0
 scour_surface = 0.3
