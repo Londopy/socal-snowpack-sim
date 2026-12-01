@@ -329,7 +329,8 @@ aerial photo services, which are too slow to load live; add an area to its `AREA
 another. `python src/export_routes.py path/to/routes.kml` converts the unofficial routes from the
 [Mt. Baldy closure routes](https://londo.me/baldy-closure-routes/) KML.
 `python src/export_summits.py` lists the named summits on the map from the USGS Geographic
-Names Information System. `python src/export_ski.py` pulls ski runs and lifts from OpenStreetMap and adds the hand-traced
+Names Information System. `python src/export_places.py` pulls trailheads, campsites and the like from OpenStreetMap.
+`python src/export_ski.py` pulls ski runs and lifts from OpenStreetMap and adds the hand-traced
 old runs in `src/old_ski_runs.json`. `python src/export_lines.py` rebuilds the trails and roads in `site/public/data/lines.json`
 from the USGS National Map (it caches the downloads in `data/lines/`).
 
@@ -369,9 +370,10 @@ weather. Before anything like that is shown to the public it needs, at minimum:
   (SIL Open Font License).
 - Aerial photo around Mt. Baldy: USGS NAIP Plus (USDA NAIP and USGS high-resolution
   orthoimagery; public domain).
-- Ski runs and lifts: (c) [OpenStreetMap contributors](https://www.openstreetmap.org/copyright),
-  Open Database License. `site/public/data/ski.json` keeps that licence; the MIT licence below
-  does not cover it.
+- Ski runs and lifts, and trailheads, campsites and the like: (c)
+  [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License.
+  `site/public/data/ski.json` and `site/public/data/places.json` keep that licence; the MIT
+  licence below does not cover them.
 - Summit names: USGS Geographic Names Information System (public domain).
 - Trails and roads: USGS National Map transportation data (National Transportation Dataset,
   built on U.S. Census Bureau TIGER/Line and U.S. Forest Service data; public domain).

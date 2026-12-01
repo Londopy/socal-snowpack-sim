@@ -93,7 +93,12 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
   text-transform: uppercase;
   cursor: pointer;
 }
-.notice button:hover { background: #fff; color: #b23c25; }
+.notice button[aria-pressed="true"] { background: #fff; color: #b23c25; }
+/* a touch screen keeps :hover on after a tap, which would leave a button looking pressed */
+@media (hover: hover) {
+  .notice button:hover { background: #fff; color: #b23c25; }
+}
+.notice-actions { flex: none; display: flex; gap: 6px; }
 
 .title {
   grid-area: title;
@@ -206,6 +211,27 @@ h2, legend {
 .marker.extra small { font-size: 11px; opacity: 0.8; }
 /* nothing can be pointed at to bring its name back, so one with no room for a name is left off */
 .marker.extra.nolabel::after { display: none; }
+/* a trailhead, campsite or the like: a small drawn symbol in place of the summit triangle.
+   The symbols keep the map's own ink and paper in both themes, like the rest of its markers */
+.marker.place { padding-bottom: 19px; }
+.marker.place::after, .place-icon {
+  width: 16px;
+  height: 16px;
+  border: 0;
+  border-radius: 3px;
+  background: #f4f3ec var(--icon) center / 12px no-repeat;
+  box-shadow: 0 0 0 1px #2b2a33;
+}
+.marker.place::after { margin-left: -8px; opacity: 1; }
+.place-icon { display: inline-block; flex: none; }
+.ski-key.place-key i { width: 16px; }
+.lines .wide { grid-column: 1 / -1; }
+.place-trailhead { --icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%232b2a33' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M7 13V1.5M7 2.6H3.4L2 4l1.4 1.4H7M7 6.6h3.6L12 8l-1.4 1.4H7'/></svg>"); }
+.place-parking { --icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%232b2a33' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M4.5 12V2.5h3.2a2.9 2.9 0 0 1 0 5.8H4.5'/></svg>"); }
+.place-camp { --icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%232b2a33' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M1.5 12 7 2.5l5.5 9.5zM7 12V8.5'/></svg>"); }
+.place-picnic { --icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%232b2a33' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M2 5.5h10M4.3 5.5 2.8 12M9.7 5.5l1.5 6.5M1.5 8.8h11'/></svg>"); }
+.place-hut { --icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%232b2a33' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M1.5 7 7 2.5 12.5 7M3.2 6v6h7.6V6'/></svg>"); }
+.place-ranger { --icon: url("data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 14 14' fill='none' stroke='%232b2a33' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'><path d='M7 1.5 2.6 3.4v3.8c0 2.7 1.9 4.6 4.4 5.4 2.5-.8 4.4-2.7 4.4-5.4V3.4z'/></svg>"); }
 /* a closed ski area: a name with the old-run dashes under it, no summit triangle, not a button */
 .marker.ski { pointer-events: none; cursor: default; font-weight: 500; }
 .marker.ski::after { display: none; }
@@ -406,7 +432,9 @@ legend { padding: 0; margin-bottom: 8px; }
 .k-road { height: 2px; background: #2b2a33; box-shadow: 0 0 0 1.5px #f4f1e6; }
 .k-trail { border-top: 2px dashed #b23c25; }
 .k-route { border-top: 3px dotted #c2189a; }
-.k-closure { border-top: 2px solid #c2189a; }
+.closure-key { margin: 8px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
+.closure-key i { display: inline-block; width: 22px; margin-right: 7px; vertical-align: -1px; }
+.k-closure { height: 9px; border: 1.5px solid #d7261e; background: repeating-linear-gradient(45deg, #d7261e 0 1.5px, transparent 1.5px 5px); }
 .k-easy { border-top: 3px solid #2b8a3e; }
 .k-mid { border-top: 3px solid #1864ab; }
 /* the map draws these on a pale casing, so the black one keeps it here to show on a dark page */
@@ -638,6 +666,7 @@ table.peaks tbody tr:hover { background: var(--red-soft); }
 
 @media (max-width: 860px) {
   .sheet { height: auto; min-height: 100dvh; display: flex; flex-direction: column; }
+  .notice { flex-direction: column; align-items: flex-start; gap: 8px; padding: 9px 16px; }
   .title { order: 1; }
   .frame { order: 2; height: 62dvh; flex: none; }
   /* on phones and tablets the tour card joins the page under the map, so it never covers the timeline */

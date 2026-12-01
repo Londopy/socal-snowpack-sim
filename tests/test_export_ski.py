@@ -60,11 +60,11 @@ def test_fetch_asks_for_the_box_as_south_west_north_east(monkeypatch, tmp_path):
     asked = []
 
     def urlopen(req, timeout):
-        asked.append(es.urllib.parse.parse_qs(req.data.decode())["data"][0])
+        asked.append(es.overpass.urllib.parse.parse_qs(req.data.decode())["data"][0])
         return Reply(b'{"elements": [{"id": 1}]}')
 
     monkeypatch.setattr(es, "CACHE", str(tmp_path))
-    monkeypatch.setattr(es.urllib.request, "urlopen", urlopen)
+    monkeypatch.setattr(es.overpass.urllib.request, "urlopen", urlopen)
     assert es.fetch(region()) == [{"id": 1}]
     assert asked[0].count("(34.0000,-118.0000,34.5000,-117.0000)") == 2
     # the second ask is answered from the cache
@@ -74,7 +74,7 @@ def test_fetch_asks_for_the_box_as_south_west_north_east(monkeypatch, tmp_path):
 
 def test_fetch_does_not_keep_a_reply_overpass_gave_up_on(monkeypatch, tmp_path):
     monkeypatch.setattr(es, "CACHE", str(tmp_path))
-    monkeypatch.setattr(es.urllib.request, "urlopen",
+    monkeypatch.setattr(es.overpass.urllib.request, "urlopen",
                         lambda req, timeout: Reply(b'{"elements": [], "remark": "runtime error: Query timed out"}'))
     try:
         es.fetch(region())

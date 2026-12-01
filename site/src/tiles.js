@@ -164,7 +164,7 @@ export class Tiles {
     this.drawn = [];
     this.shown = "";
     this.layer = null;
-    this.overlays = { lines: null, ski: null };
+    this.overlays = { lines: null, ski: null, closure: null };
     this.loading = 0;
     this.texLoading = 0;
     this.frustum = new THREE.Frustum();
@@ -420,7 +420,7 @@ export class Tiles {
     }
   }
 
-  // name is "lines" or "ski"; src is an object with draw(bbox, px), or null to take it off
+  // name is "lines", "ski" or "closure"; src is an object with draw(bbox, px), or null to take it off
   setOverlay(name, src) {
     this.overlays[name] = src;
   }

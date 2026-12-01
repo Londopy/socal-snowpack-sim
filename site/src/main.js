@@ -9,7 +9,7 @@ import { Scene } from "./scene.js";
 import { loadHeights, loadImage, heightAt } from "./terrain.js";
 import { stitch } from "./imagery.js";
 import { Tiles } from "./tiles.js";
-import { Lines, MAP_LINES, SKI_LINES } from "./lines.js";
+import { Lines, MAP_LINES, SKI_LINES, CLOSURE_LINES } from "./lines.js";
 import { Winter, PROBLEMS, dayDate } from "./winter.js";
 import { Roses } from "./roses.js";
 import { Strip, weatherLine } from "./strip.js";
@@ -33,7 +33,7 @@ const LAYERS = [
   { key: "relief", name: "Painted relief", sw: "linear-gradient(135deg, #d9d09c 0 55%, #5d6f8f 55%)" },
   { key: "imagery", name: "Satellite", hint: "USGS National Map imagery", sw: "linear-gradient(135deg, #5d6248 0 40%, #9a9478 40% 70%, #3f4733 70%)" },
   { key: "topo", name: "USGS topo", hint: "USGS National Map topo", sw: "repeating-linear-gradient(160deg, #f4f1e6 0 3px, #b07a4a 3px 4px)" },
-  { key: "lidar", name: "Hillshade", hint: "Grey relief shading. In a peak view it is the USGS 3DEP lidar hillshade, 1 m where flown; on the three-ranges map it is shaded from the terrain", sw: "linear-gradient(135deg, #f2f2ee 0 45%, #3a3d48 45%)" },
+  { key: "lidar", name: "Lidar hillshade", hint: "USGS 3DEP lidar, 1 m where flown, in peak views and round Mt. Baldy. Elsewhere on the three-ranges map the same grey shading is worked out from the terrain", sw: "linear-gradient(135deg, #f2f2ee 0 45%, #3a3d48 45%)" },
   { key: "slope", name: "Slope angle", sw: "linear-gradient(90deg, #f6e58d 0 25%, #f0932b 25% 50%, #d63031 50% 75%, #6c1d6f 75%)" },
   { key: "aspect", name: "Aspect", sw: "conic-gradient(#e3a46a, #a6c36f, #6fb7a8, #8f8fd0, #e3a46a)" },
   { key: "sun", name: "Hours of sun", hint: "Hours of direct sun on the date in view if the sky were clear, with the terrain's own shadows", sw: "linear-gradient(90deg, #23305e, #2c6f8e, #2fa187, #8fca5a, #f6e663)" },
@@ -52,7 +52,7 @@ const OVERPRINTS = [
   { key: "freeze", name: "Freeze-thaw", sw: "repeating-linear-gradient(45deg, var(--ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, var(--ink) 0 1px, transparent 1px 4px)" },
 ];
 
-const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, ski: false, summits: false, cam: null, winter: "typical", day: null };
+const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, ski: false, summits: false, places: false, closure: false, cam: null, winter: "typical", day: null };
 let meta;
 let winters;
 let model;
@@ -85,6 +85,8 @@ function readHash() {
   state.routes = h.get("x") === "1";
   state.ski = h.get("k") === "1";
   state.summits = h.get("n") === "1";
+  state.places = h.get("a") === "1";
+  state.closure = h.get("z") === "1";
   const cam = (h.get("c") || "").split("_");
   if (cam.length === 5 && cam.every((v) => v !== "" && Number.isFinite(Number(v)))) state.cam = cam.map(Number);
   if (["bowl", "flow"].includes(h.get("v"))) state.view = h.get("v");
@@ -108,6 +110,8 @@ function writeHash() {
     if (state.routes) h.set("x", "1");
     if (state.ski) h.set("k", "1");
     if (state.summits) h.set("n", "1");
+    if (state.places) h.set("a", "1");
+    if (state.closure) h.set("z", "1");
     if (state.view) h.set("v", state.view);
     if (roamed && current?.kind === "region") h.set("c", camString());
     h.set("w", state.winter);
@@ -199,10 +203,12 @@ function buildControls() {
     scene.setSnow(state.snow);
     writeHash();
   });
-  $("summits").addEventListener("change", (e) => {
-    state.summits = e.target.checked;
-    showSummits();
-  });
+  for (const name in EXTRAS) {
+    $(name).addEventListener("change", (e) => {
+      state[name] = e.target.checked;
+      showExtras(name);
+    });
+  }
   for (const key of ["roads", "trails", "routes", "ski"]) {
     $(key).addEventListener("change", (e) => {
       state[key] = e.target.checked;
@@ -248,6 +254,11 @@ function syncControls() {
   $("route-note").hidden = !routesOn();
   $("ski").checked = state.ski;
   $("summits").checked = state.summits;
+  $("places").checked = state.places;
+  $("place-key").hidden = !state.places;
+  // pressed whenever the hatching is up, which the Routes switch can also bring about
+  $("closure-show").setAttribute("aria-pressed", closureOn());
+  $("closure-key").hidden = !closureOn();
   $("ski-key").hidden = !state.ski;
   $("sun-key").hidden = state.layer !== "sun";
   // that layer is a reading of the bare ground, so snow is not drawn over it
@@ -299,28 +310,41 @@ function dropTextures(place) {
 // names of the closed ski areas, from ski.json once the switch has been on
 let skiAreas = [];
 
-// every other named summit on the sheet, fetched the first time its switch is on
-let summits = [];
-let summitData = null;
-async function showSummits() {
+// more names for the map, each kind from one file fetched the first time its switch is on:
+// every other named summit, and trailheads, campsites and the like
+const EXTRAS = {
+  summits: { what: "the named peaks", rows: [] },
+  places: { what: "the trailheads and campsites", rows: [] },
+};
+const PLACE_NAMES = { trailhead: "Trailhead", parking: "Parking", camp: "Campsite", picnic: "Picnic site", hut: "Hut", ranger: "Ranger station" };
+
+async function showExtras(name) {
   writeHash();
   syncControls();
-  if (state.summits && !summits.length) {
+  const x = EXTRAS[name];
+  if (state[name] && !x.kinds) {
     try {
-      summits = (await (summitData ||= getJSON("summits.json"))).summits;
+      const file = await (x.data ||= getJSON(`${name}.json`));
+      x.rows = file[name];
+      // only the places file sorts its rows into kinds; the empty list marks the other as loaded
+      x.kinds = file.kinds || [];
     } catch (err) {
-      summitData = null;
-      status(`Couldn't load the named peaks (${err.message}).`, true);
+      x.data = null;
+      status(`Couldn't load ${x.what} (${err.message}).`, true);
       return;
     }
   }
   if (current) placeMarkers();
 }
-// the two canvases of lines the map can drape: roads, trails and routes in one, ski runs in the other
+// the canvases of lines the map can drape: roads, trails and routes in one, ski runs in
+// another and the closed area in a third
 const OVERLAYS = {
   lines: { files: ["lines.json", "routes.json"], style: MAP_LINES, what: "the trails, roads and routes" },
   ski: { files: ["ski.json"], style: SKI_LINES, what: "the ski runs" },
+  closure: { files: ["routes.json"], style: CLOSURE_LINES, what: "the closure area" },
 };
+// one fetch for a file that two overlays read
+const lineFiles = {};
 
 function drape(name) {
   const place = current;
@@ -340,23 +364,33 @@ function routesOn() {
   return state.routes && state.peak === "baldy";
 }
 
+// The closed area is hatched when its button on the notice is on, and with the routes, which
+// exist to stay outside it. Never once the order has run out
+function closureOn() {
+  return Date.now() < CLOSURE_ENDS && (state.closure || routesOn());
+}
+
 // an overlay's files are only fetched the first time one of its switches is turned on
 async function setLines() {
   scene.showLines(state.roads, state.trails, routesOn());
   scene.showSki(state.ski);
+  scene.showClosure(closureOn());
   writeHash();
   syncControls();
   const place = current;
-  const wanted = { lines: state.roads || state.trails || routesOn(), ski: state.ski };
+  // the notice's buttons work before the first sheet has loaded, when there is nothing to drape
+  if (!place) return;
+  const wanted = { lines: state.roads || state.trails || routesOn(), ski: state.ski, closure: closureOn() };
   for (const [name, o] of Object.entries(OVERLAYS)) {
     if (!wanted[name]) continue;
     try {
       // awaited first, so two calls that overlap end up sharing one set of lines
-      const sets = await (o.data ||= Promise.all(o.files.map((f) => getJSON(f))));
+      const sets = await (o.data ||= Promise.all(o.files.map((f) => (lineFiles[f] ||= getJSON(f)))));
       o.lines ||= new Lines(sets, o.style);
       if (name === "ski") skiAreas = sets[0].areas ?? [];
     } catch (err) {
       o.data = null;
+      for (const f of o.files) delete lineFiles[f];
       status(`Couldn't load ${o.what} (${err.message}).`, true);
       continue;
     }
@@ -700,8 +734,25 @@ function placeMarkers() {
     box.append(b);
     markers.set(p.slug, { el: b, at });
   }
+  if (state.places) {
+    const { rows, kinds } = EXTRAS.places;
+    rows.forEach(([kind, name, lat, lon], i) => {
+      const at = current.pos(lat, lon);
+      if (!at) return;
+      const el = document.createElement("div");
+      el.className = `marker extra place place-${kinds[kind]}`;
+      // after every summit, trailheads ahead of the rest
+      // and among one kind, those with a name of their own ahead of those without
+      el.dataset.rank = -3e4 - kind - (name ? 0 : 0.5);
+      const label = document.createElement("span");
+      label.textContent = name || PLACE_NAMES[kinds[kind]];
+      el.append(label);
+      box.append(el);
+      markers.set(`place:${i}`, { el, at, extra: true, place: true });
+    });
+  }
   if (state.summits) {
-    summits.forEach(([name, lat, lon, ft], i) => {
+    EXTRAS.summits.rows.forEach(([name, lat, lon, ft], i) => {
       const at = current.pos(lat, lon);
       if (!at) return;
       const el = document.createElement("div");
@@ -731,12 +782,26 @@ function placeMarkers() {
   });
   // new markers start at the sheet's own height, which sharper tiles may since have raised
   if (tiles) liftMarkers();
+  markersMoved = true;
 }
 
 // greedy label placement: higher-ranked peaks place first; each label tries above its
 // triangle, then to the right, then to the left, and stays hidden (until hovered or
 // focused) only if all three would hit another label or a summit triangle
+// With every switch on there are hundreds of markers and this is the costliest thing in a
+// frame, so a map that is standing still only redoes it twice a second, for the readouts
+// that labels have to keep clear of
+let markersMoved = true;
+let markerView = "";
+let markersAt = 0;
 function updateMarkers() {
+  const cam = scene.camera;
+  const view = `${cam.position.toArray()} ${cam.quaternion.toArray()} ${scene.uniforms.uExag.value} ${scene.canvas.clientWidth}x${scene.canvas.clientHeight} ${cam.aspect}`;
+  const now = performance.now();
+  if (!markersMoved && view === markerView && now - markersAt < 500) return;
+  markersMoved = false;
+  markerView = view;
+  markersAt = now;
   const shown = [];
   for (const m of markers.values()) {
     const s = scene.project(m.at.x, m.at.y, m.at.z);
@@ -745,7 +810,8 @@ function updateMarkers() {
     m.s = s;
     if (s.visible) shown.push(m);
   }
-  const triangle = (m) => ({ x0: m.s.x - 6, x1: m.s.x + 6, y0: m.s.y - 10, y1: m.s.y });
+  // the ground a marker's own mark takes: a summit triangle, or a place's larger symbol
+  const triangle = (m) => (m.place ? { x0: m.s.x - 9, x1: m.s.x + 9, y0: m.s.y - 17, y1: m.s.y } : { x0: m.s.x - 6, x1: m.s.x + 6, y0: m.s.y - 10, y1: m.s.y });
   // an extra summit only takes up ground once it has found room for its name
   const boxes = shown.filter((m) => !m.extra).map(triangle);
   const triangles = boxes.length;
@@ -767,20 +833,23 @@ function updateMarkers() {
     m.w ||= m.label.offsetWidth;
     m.h ||= m.label.offsetHeight;
     const { x, y } = m.s;
-    const side = m.w / 2 + 9;
+    // a place's symbol is wider and taller than a triangle, so its name sits further out
+    const out = m.place ? 3 : 0;
+    const top = m.place ? 7 : 0;
+    const side = m.w / 2 + 9 + out;
     // above the triangle: centred, or slid so the triangle sits under one end (for labels near an edge)
     const above = (up, dx) => ({
       dx,
       dy: -up,
       lead: up,
-      r: { x0: x + dx - m.w / 2 - 2, x1: x + dx + m.w / 2 + 2, y0: y - 12 - m.h - up, y1: y - 11 - up },
+      r: { x0: x + dx - m.w / 2 - 2, x1: x + dx + m.w / 2 + 2, y0: y - 12 - top - m.h - up, y1: y - 11 - top - up },
       line: up ? { x0: x - 1, x1: x + 1, y0: y - 11 - up, y1: y - 11 } : null,
     });
     const slide = m.w / 2 - 6;
     const spots = [
       above(0, 0),
-      { dx: side, dy: m.h - 1, r: { x0: x + 7, x1: x + 9 + m.w, y0: y - m.h - 1, y1: y + 1 } },
-      { dx: -side, dy: m.h - 1, r: { x0: x - 9 - m.w, x1: x - 7, y0: y - m.h - 1, y1: y + 1 } },
+      { dx: side, dy: m.h - 1, r: { x0: x + 7 + out, x1: x + 9 + out + m.w, y0: y - top - m.h - 1, y1: y - top + 1 } },
+      { dx: -side, dy: m.h - 1, r: { x0: x - 9 - out - m.w, x1: x - 7 - out, y0: y - top - m.h - 1, y1: y - top + 1 } },
     ];
     // there can be hundreds of extra summits, so those stop at the three nearest places
     if (!m.extra) spots.push(above(0, -slide), above(0, slide), ...[16, 32, 48].flatMap((up) => [above(up, 0), above(up, -slide), above(up, slide)]));
@@ -800,8 +869,17 @@ function updateMarkers() {
 }
 
 const NICE = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000];
-// the notice takes itself down when the order runs out, and stays hidden once dismissed
+// the notice takes itself down when the order runs out, and stays hidden once dismissed.
+// Its button for hatching the closed area on the map goes with it
 const CLOSURE_ENDS = new Date(2027, 4, 1);
+// latitude, longitude, distance, heading and tilt that take in the whole closed area
+const CLOSURE_VIEW = [34.262, -117.627, 17000, 0, 38];
+
+function closureInView() {
+  const at = current.pos(CLOSURE_VIEW[0], CLOSURE_VIEW[1]);
+  if (!at || !scene.project(at.x, at.y, at.z).visible) return false;
+  return current.kind !== "region" || scene.controls.getDistance() < 40000;
+}
 
 function buildClosure() {
   const key = "closure-05-01-26-15-hidden";
@@ -811,9 +889,28 @@ function buildClosure() {
   } catch {
     // storage can be blocked; the notice then shows on every visit
   }
-  $("closure").hidden = dismissed || Date.now() >= CLOSURE_ENDS;
+  const over = Date.now() >= CLOSURE_ENDS;
+  // A link that asks for the hatching brings a dismissed notice back for the visit, so there
+  // is still a button to switch it off with
+  $("closure").hidden = over || (dismissed && !state.closure);
+  if (over) state.closure = false;
+  $("closure-show").addEventListener("click", () => {
+    state.closure = !state.closure;
+    setLines();
+    if (!state.closure || !current || closureInView()) return;
+    // off the sheet, out of view or a speck from far out, so go and look at it
+    if (current.kind !== "region") {
+      goRegion(true, CLOSURE_VIEW);
+      return;
+    }
+    const cam = camFrom(CLOSURE_VIEW);
+    roamed = true;
+    scene.fly(cam.pos, cam.target);
+  });
   $("closure-hide").addEventListener("click", () => {
     $("closure").hidden = true;
+    state.closure = false;
+    setLines();
     try {
       localStorage.setItem(key, "1");
     } catch {
@@ -973,6 +1070,7 @@ function showCoords(e) {
 // summit markers sit on whatever ground is drawn, which rises a little as sharper tiles load
 function liftMarkers() {
   for (const m of markers.values()) m.at.y = groundAt(m.at.x, m.at.z);
+  markersMoved = true;
 }
 
 async function showPlace(place, cam) {
@@ -994,10 +1092,11 @@ async function showPlace(place, cam) {
     scene.roam = region ? roam : () => tiles.update();
   }
   placeMarkers();
-  if (state.summits && !summits.length) showSummits();
+  for (const name in EXTRAS) if (state[name] && !EXTRAS[name].kinds) showExtras(name);
   showExag(place.exag);
   scene.setOverlay("lines", null);
   scene.setOverlay("ski", null);
+  scene.setOverlay("closure", null);
   setLines();
   scene.setLidar(null);
   scene.setTexture(null);
