@@ -16,7 +16,8 @@ import { Strip, weatherLine } from "./strip.js";
 import { renderFindings } from "./findings.js";
 import { aboutHTML } from "./about.js";
 import { Tour } from "./tour.js";
-import { sunAt, clockLabel } from "./sun.js";
+import { sunAt, sunSamples, sunTimes, tempAt, clockLabel, timeLabel } from "./sun.js";
+import { SUN_SAMPLES } from "./shaders.js";
 import { Slide } from "./slide.js";
 import { Flow } from "./flow.js";
 import { MIN_SHARE, evenCells, flagList, flaggedShare, nextWhere, peakCells } from "./flags.js";
@@ -35,6 +36,7 @@ const LAYERS = [
   { key: "lidar", name: "Lidar hillshade", hint: "USGS 3DEP, 1 m lidar where flown. Open a peak to see it.", peakOnly: true, sw: "linear-gradient(135deg, #f2f2ee 0 45%, #3a3d48 45%)" },
   { key: "slope", name: "Slope angle", sw: "linear-gradient(90deg, #f6e58d 0 25%, #f0932b 25% 50%, #d63031 50% 75%, #6c1d6f 75%)" },
   { key: "aspect", name: "Aspect", sw: "conic-gradient(#e3a46a, #a6c36f, #6fb7a8, #8f8fd0, #e3a46a)" },
+  { key: "sun", name: "Hours of sun", hint: "Hours of direct sun on the date in view if the sky were clear, with the terrain's own shadows", sw: "linear-gradient(90deg, #23305e, #2c6f8e, #2fa187, #8fca5a, #f6e663)" },
 ];
 
 const HATCH = {
@@ -241,6 +243,9 @@ function syncControls() {
   $("route-note").hidden = !routesOn();
   $("ski").checked = state.ski;
   $("ski-key").hidden = !state.ski;
+  $("sun-key").hidden = state.layer !== "sun";
+  // that layer is a reading of the bare ground, so snow is not drawn over it
+  $("snow").disabled = state.layer === "sun";
   for (const b of document.querySelectorAll("#winters button")) b.setAttribute("aria-checked", b.dataset.key === state.winter);
   for (const b of document.querySelectorAll(".index li button")) b.setAttribute("aria-current", b.dataset.slug === state.peak);
   $("region-link").setAttribute("aria-current", !state.peak);
@@ -394,6 +399,7 @@ function setDay(d) {
   $("dayline").innerHTML = weatherLine(w, state.day);
   if (current?.id === "bowl") planSlide();
   if (clock.on) scene.setSun(sunAt(state.day, clock.hour));
+  showSun();
   roses.update(w, state.day, state.peak ? summitM() : null);
   strip.setDay(state.day);
   writeHash();
@@ -461,6 +467,42 @@ function setHour(h) {
   $("clock-hour").value = h;
   $("clock-label").textContent = clockLabel(h);
   if (clock.on) scene.setSun(sunAt(state.day, h));
+  showSun();
+}
+
+// a point on the sun dial: the horizon is the rim, straight overhead the middle, north at the top
+function dialPoint(dir) {
+  const r = 44 * (1 - Math.asin(dir.y) / (Math.PI / 2));
+  const az = Math.atan2(dir.x, -dir.z);
+  return `${(r * Math.sin(az)).toFixed(1)} ${(-r * Math.cos(az)).toFixed(1)}`;
+}
+
+// the clock panel's reading of the day: when the sun is up, where it goes, and how cold it is
+function showSun() {
+  if (state.day == null) return;
+  const { rise, set } = sunTimes(state.day);
+  const track = [];
+  for (let i = 0; i <= 24; i++) track.push(dialPoint(sunAt(state.day, rise + ((set - rise) * i) / 24).dir));
+  $("sun-track").setAttribute("d", `M${track.join(" L")}`);
+  const now = sunAt(state.day, clock.hour).dir;
+  $("sun-dot").toggleAttribute("hidden", now.y <= 0);
+  $("sun-dot").setAttribute("transform", `translate(${dialPoint(now)})`);
+  const temp = Math.round(tempAt(winters[state.winter].w, state.day, clock.hour, meta.z_ref_m, meta));
+  $("sun-times").textContent = `Sun up ${timeLabel(rise)} to ${timeLabel(set)}, solar time. ${temp} °C at 8,500 ft now, simulated.`;
+}
+
+// the hours-of-sun layer is worked out for one sheet and one date, so it is redone when either
+// changes: at once for a new sheet, a few times a second at most while the winter plays
+let sunFor = "";
+let sunAtMs = 0;
+function sunLayer() {
+  const key = `${current?.id}:${state.day}`;
+  if (state.layer !== "sun" || !current || key === sunFor) return;
+  if (sunFor.startsWith(`${current.id}:`) && performance.now() - sunAtMs < 300) return;
+  sunFor = key;
+  sunAtMs = performance.now();
+  const { dirs, hours } = sunSamples(state.day, SUN_SAMPLES);
+  scene.sunHours(dirs, hours);
 }
 
 function clockIcon() {
@@ -757,6 +799,7 @@ function updateScale() {
   $("scale").querySelector(".bar").style.width = `${len / mpp}px`;
   $("scale-label").textContent = len >= 1000 ? `${len / 1000} km` : `${len} m`;
   $("north").style.transform = `rotate(${-scene.heading()}deg)`;
+  $("sun-turn").setAttribute("transform", `rotate(${-scene.heading()})`);
 }
 
 let tiles = null;
@@ -857,7 +900,11 @@ function showCoords(e) {
   $("coords").hidden = !hit;
   if (!hit) return;
   const [lat, lon] = current.latLon(hit.x, hit.z);
-  $("coords").textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)} · ${Math.round(hit.h * FT).toLocaleString()} ft`;
+  const w = winters[state.winter].w;
+  const temp = (hour) => Math.round(tempAt(w, state.day, hour, hit.h, meta));
+  // with the clock off, the day's low and high: the model's curve bottoms at 3:00 and peaks at 15:00
+  const air = clock.on ? `${temp(clock.hour)} °C at ${clockLabel(clock.hour)}` : `${temp(3)} to ${temp(15)} °C`;
+  $("coords").textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)} · ${Math.round(hit.h * FT).toLocaleString()} ft · ${air} simulated`;
 }
 
 // summit markers sit on whatever ground is drawn, which rises a little as sharper tiles load
@@ -1603,6 +1650,7 @@ async function boot() {
     updateMarkers();
     updateScale();
     updateTilt();
+    sunLayer();
   });
   $("timeline").addEventListener("keydown", (e) => {
     if (e.key === "Home") setDay(0);
