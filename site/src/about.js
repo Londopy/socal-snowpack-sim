@@ -12,12 +12,23 @@ and runs courses.</p>
 <h3>What you are looking at</h3>
 <ul>
   <li><b>Terrain:</b> USGS 3DEP elevation from the AWS Terrain Tiles, about 8 m per pixel around each peak (shown at about 14 m)
-  and about 130 m for the range overview. Zoom into the overview and it loads the same elevation tiles live, down to
-  about 8 m. Peak views are true scale; the overview is stretched vertically so the ranges read, and eases back to true
+  and about 130 m for the range overview. Zoom in on any map and it loads the same elevation tiles live, down to
+  about 8 m. Around Mt. Baldy and Baldy Bowl a finer level is built into the site: USGS lidar terrain drawn at about 4 m,
+  with a 1 m aerial photo and 1 m lidar shading. Peak views are true scale; the overview is stretched vertically so the ranges read, and eases back to true
   scale as you close in.</li>
   <li><b>Lidar hillshade:</b> rendered by the USGS 3DEP elevation service, which uses 1 m lidar wherever it has been flown.
   The painted relief borrows its fine detail.</li>
   <li><b>Satellite and topo:</b> USGS National Map imagery and topo basemaps, loaded live.</li>
+  <li><b>Routes</b> (on the Mt. Baldy sheet): approaches that stay outside the Mt. Baldy area closure, Forest Order
+  05-01-26-15, in effect Dec 1, 2026 to Apr 30, 2027 unless lifted early. They and the outline of the closed area come
+  from the <a href="https://londo.me/baldy-closure-routes/">Mt. Baldy closure routes</a> project. Most are traced by
+  computer on a lidar elevation model. They are not GPS tracks and not for navigation: a traced line can cross cliffs,
+  cornices and avalanche paths. The outline is an approximation; the Forest Service's
+  <a href="https://www.fs.usda.gov/r05/angeles/alerts/mt-baldy-conditions">Exhibit B map</a> is the authority on what is
+  closed.</li>
+  <li><b>Sun and shadows:</b> switch on the day clock and the terrain is lit from where the sun is at that hour on that
+  date, with the shadows the ridges cast. Shadows are worked out from each map's own height grid, so on the three-ranges
+  map (about 130 m) they are soft and miss small features.</li>
   <li><b>Trails and roads:</b> the USGS National Map's transportation data: highways, connecting roads, Forest Service
   roads, 4WD roads and trails. City streets are left out. A line here does not mean a road or trail is open, maintained
   or findable under snow.</li>
@@ -49,13 +60,16 @@ and runs courses.</p>
 
 <h3>Keys</h3>
 <p>On the three-ranges map, drag to move, right-drag or two fingers to turn and tilt, and scroll or pinch to zoom toward
-the pointer. In a peak view, drag to orbit and right-drag or two fingers to pan. Space plays and pauses, the arrow keys
+the pointer. In a peak view, drag to orbit and right-drag or two fingers to pan. The buttons on the map turn it north up,
+switch between looking straight down and a tilted view, and zoom. Space plays and pauses, the arrow keys
 step a day (Shift for a week), 1-6 switch map layers, Esc closes a panel or the tour.</p>
 
 <h3>Credits and licences</h3>
 <ul>
   <li>Elevation: Terrain Tiles on AWS Open Data, built from USGS 3DEP. Lidar hillshade, imagery and topo: USGS The National
   Map. US Government works, public domain.</li>
+  <li>Aerial photo around Mt. Baldy: USGS NAIP Plus, which is USDA NAIP and USGS high-resolution orthoimagery. Public
+  domain.</li>
   <li>Trails and roads: USGS The National Map, National Transportation Dataset, built on U.S. Census Bureau TIGER/Line and
   U.S. Forest Service data. Public domain.</li>
   <li>Peak list cross-checked against the Sierra Club Hundred Peaks Section list.</li>
