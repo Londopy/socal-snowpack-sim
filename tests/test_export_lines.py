@@ -98,6 +98,8 @@ def test_tidy_name_sets_shouted_names_in_ordinary_capitals():
     assert el.tidy_name("CLARK'S RANCH/SIBERIA CREEK") == "Clark's Ranch/Siberia Creek"
     assert el.tidy_name("2N59 FOREST HWY RD") == "2N59 Forest Hwy Rd"
     assert el.tidy_name("PCT PACIFICO MOUNTAIN") == "PCT Pacifico Mountain"
+    assert el.tidy_name("SANTIAGO 4X4 OHV TRAIL") == "Santiago 4X4 OHV Trail"
+    assert el.tidy_name("CAMP CREEK NRT") == "Camp Creek NRT"
 
 
 def test_tidy_name_leaves_a_name_already_in_mixed_case_alone():
@@ -117,6 +119,7 @@ def test_tidy_name_names_the_pacific_crest_trail_whatever_its_section():
 def test_tidy_name_has_nothing_for_a_blank():
     assert el.tidy_name(None) is None
     assert el.tidy_name("  ") is None
+    assert el.tidy_name("Unnamed") is None
 
 
 def test_collect_ties_each_named_line_to_one_copy_of_its_name(monkeypatch):

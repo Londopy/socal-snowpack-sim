@@ -36,8 +36,21 @@ test("has no name for a point out of reach of any named trail", () => {
 });
 
 test("measures to the trail's ends, not the endless line through them", () => {
-  assert.equal(lines.nameNear(1000 + 520, 5000, 10), null);
+  // 8 m past the end and 8 m to one side is 11 m from the trail, though 8 m from its line
+  assert.equal(lines.nameNear(1000 + 508, 5008, 10), null);
   assert.equal(lines.nameNear(1000 + 505, 5000, 10), "Ridge Trail");
+});
+
+test("a trail with no name does not borrow a named one's", () => {
+  // the nameless trail is 400 m south of the origin; 6 m off it, Creek Trail is 294 m away
+  assert.equal(lines.nameNear(1200, 5000 - 394, 300), null);
+  assert.equal(lines.nameNear(1200, 5000 - 394, 5), null);
+});
+
+test("a road between two trails does not hide their names", () => {
+  // the road runs midway between them, nearer to a point beside it than either trail is
+  assert.equal(lines.nameNear(1200, 4952, 60), "Ridge Trail");
+  assert.equal(lines.nameNear(1200, 4948, 60), "Creek Trail");
 });
 
 test("a name follows its line past a class the map does not draw", () => {
