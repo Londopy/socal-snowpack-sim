@@ -63,10 +63,21 @@ def classify(tags):
     return DIFFICULTY.get(tags.get("piste:difficulty"))
 
 
-def old_runs():
-    """The hand-traced runs of areas that have closed, each as [(lat, lon), ...]."""
+def old_areas():
+    """The closed areas traced by hand: each has a label and its runs as [(lat, lon), ...]."""
     with open(OLD_RUNS, encoding="utf-8") as f:
-        return [run for area in json.load(f)["areas"] for run in area["runs"]]
+        return json.load(f)["areas"]
+
+
+def old_runs():
+    return [run for area in old_areas() for run in area["runs"]]
+
+
+def label_point(area):
+    """Where an area's name goes: the middle of the box round its runs."""
+    lats = [lat for run in area["runs"] for lat, _ in run]
+    lons = [lon for run in area["runs"] for _, lon in run]
+    return round((min(lats) + max(lats)) / 2, 5), round((min(lons) + max(lons)) / 2, 5)
 
 
 def main():
@@ -85,7 +96,8 @@ def main():
                 lines.append(packed)
                 counts[cls] += 1
     with open(os.path.join(OUT, "ski.json"), "w") as f:
-        json.dump(dict(attribution=ATTRIBUTION, step=STEP_M, origin=[bbox[0], bbox[3]], classes=CLASSES, lines=lines), f,
+        areas = [dict(label=a["label"], lat=label_point(a)[0], lon=label_point(a)[1]) for a in old_areas()]
+        json.dump(dict(attribution=ATTRIBUTION, step=STEP_M, origin=[bbox[0], bbox[3]], classes=CLASSES, areas=areas, lines=lines), f,
                   separators=(",", ":"))
     print(", ".join(f"{n} {c}" for c, n in counts.items()))
 
