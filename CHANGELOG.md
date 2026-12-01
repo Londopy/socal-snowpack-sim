@@ -13,7 +13,6 @@ what appears on its GitHub release page.
   headwall's slopes, and is labelled as a drawing, not a prediction.
 - A computed run-out for the same release zone at 40, 80 and 120 cm, from AvaFrame's dense-flow model on a
   4.8 x 6 km grid. The flow is computed; the release is hypothetical.
-
 - Findings for each peak: the days each problem shows up on its steep terrain in the three playable winters,
   how it ranks against the other peaks, and which slopes carry each problem. Click a day to go to it.
 - Clicking a problem's row in the peak sidebar, or its name under a rose, goes to its next day.

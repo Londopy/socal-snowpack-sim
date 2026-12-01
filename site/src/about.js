@@ -36,9 +36,10 @@ and runs courses.</p>
   zone's slopes, and the blocks slide down the real fall line with friction set by hand. Its thickness, run-out and drop
   are not predictions.</li>
   <li>The Baldy Bowl run-out is computed by <a href="https://avaframe.org">AvaFrame</a>'s dense-flow model (com1DFA 2.2,
-  EUPL-1.2), run offline on 3 m USGS terrain with its default friction, releasing the whole headwall zone at 40, 80 or
-  120 cm. It shows where such a slab would flow. It does not say whether one will release, and it is not calibrated to
-  SoCal snow.</li>
+  EUPL-1.2), run offline on USGS lidar terrain at a 5 m mesh, releasing the whole headwall zone at 40, 80 or 120 cm. It
+  shows where AvaFrame computes such a slab would flow. It does not say whether one will release, and it is not
+  calibrated to SoCal snow. AvaFrame picks its friction by release volume, so the 120 cm run slides more easily than the
+  other two and its longer run-out is not thickness alone.</li>
 </ul>
 
 <h3>Keys</h3>

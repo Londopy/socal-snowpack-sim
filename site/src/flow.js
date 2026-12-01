@@ -29,7 +29,7 @@ void main() {
 
 // flow thickness from one AvaFrame run, drawn as a sheet lifted off the ground by its own depth
 export class Flow {
-  static async load(base, meta, run, signal) {
+  static async load(base, run, signal) {
     const img = await loadImage(`${base}data/bowl/${run.file}`, signal);
     const c = document.createElement("canvas");
     c.width = img.width;
@@ -38,14 +38,13 @@ export class Flow {
     g.drawImage(img, 0, 0);
     const px = g.getImageData(0, 0, img.width, img.height).data;
     const { rows, cols, per_row: perRow, frames } = run;
-    const scale = meta.cm_per_step / 100;
     const data = [];
     for (let k = 0; k < frames; k++) {
-      const f = new Float32Array(rows * cols);
+      const f = new Uint8Array(rows * cols);
       const oy = Math.floor(k / perRow) * rows;
       const ox = (k % perRow) * cols;
       for (let r = 0; r < rows; r++) {
-        for (let cc = 0; cc < cols; cc++) f[r * cols + cc] = px[((oy + r) * img.width + ox + cc) * 4] * scale;
+        for (let cc = 0; cc < cols; cc++) f[r * cols + cc] = px[((oy + r) * img.width + ox + cc) * 4];
       }
       data.push(f);
     }
@@ -56,6 +55,7 @@ export class Flow {
     this.scene = scene;
     this.run = run;
     this.frames = frames;
+    this.step = meta.cm_per_step / 100;
     const { rows, cols } = run;
     const [r0, c0] = run.origin_cells;
     const cell = meta.cell_m;
@@ -112,13 +112,14 @@ export class Flow {
     const a = this.frames[k];
     const b = this.frames[Math.min(k + 1, this.frames.length - 1)];
     const out = this.ft.array;
-    for (let i = 0; i < out.length; i++) out[i] = a[i] + (b[i] - a[i]) * f;
+    for (let i = 0; i < out.length; i++) out[i] = (a[i] + (b[i] - a[i]) * f) * this.step;
     this.ft.needsUpdate = true;
     const seen = this.seen.array;
-    for (; this.k < Math.min(k + 1, this.frames.length - 1); this.k++) {
-      const next = this.frames[this.k + 1];
-      for (let i = 0; i < seen.length; i++) if (next[i] > seen[i]) seen[i] = next[i];
+    for (; this.k < k; this.k++) {
+      const past = this.frames[this.k + 1];
+      for (let i = 0; i < seen.length; i++) if (past[i] * this.step > seen[i]) seen[i] = past[i] * this.step;
     }
+    for (let i = 0; i < seen.length; i++) if (out[i] > seen[i]) seen[i] = out[i];
     this.seen.needsUpdate = true;
     return this.t < this.end;
   }

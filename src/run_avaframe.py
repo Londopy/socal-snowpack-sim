@@ -88,15 +88,20 @@ def check(out):
 
 
 def to_out_grid(a, head, shape):
-    """AvaFrame writes on its own mesh; put each field on the domain's fixed 10 m grid."""
+    """AvaFrame writes on its own 5 m mesh; average it onto the domain's fixed 10 m grid."""
     cs = head["cellsize"]
     rows, cols = shape
-    ys = (np.arange(rows) + 0.5) * OUT_CELL_M  # metres south of the domain's north edge
-    xs = (np.arange(cols) + 0.5) * OUT_CELL_M
     top = head["yllcorner"] + a.shape[0] * cs
-    i = np.clip(((top - (domain_size()[1] - ys)) / cs).astype(int), 0, a.shape[0] - 1)
-    j = np.clip(((xs - head["xllcorner"]) / cs).astype(int), 0, a.shape[1] - 1)
-    return a[np.ix_(i, j)]
+    out = np.zeros(shape)
+    # four points a quarter cell off the centre land in the four mesh cells under it
+    for dy in (-0.25, 0.25):
+        ys = (np.arange(rows) + 0.5 + dy) * OUT_CELL_M  # metres south of the domain's north edge
+        i = np.clip(((top - (domain_size()[1] - ys)) / cs).astype(int), 0, a.shape[0] - 1)
+        for dx in (-0.25, 0.25):
+            xs = (np.arange(cols) + 0.5 + dx) * OUT_CELL_M
+            j = np.clip(((xs - head["xllcorner"]) / cs).astype(int), 0, a.shape[1] - 1)
+            out += a[np.ix_(i, j)] / 4
+    return out
 
 
 def pack(out, thickness, z, zone, cell):
@@ -115,7 +120,9 @@ def pack(out, thickness, z, zone, cell):
     r0, r1 = max(rr.min() - pad, 0), min(rr.max() + pad + 1, shape[0])
     c0, c1 = max(cc.min() - pad, 0), min(cc.max() + pad + 1, shape[1])
     crop = stack[:, r0:r1, c0:c1]
-    q = np.clip(np.round(crop * 100 / CM_PER_STEP), 0, 255).astype(np.uint8)
+    if crop.max() * 100 / CM_PER_STEP > 255:
+        raise RuntimeError(f"flow {crop.max():.1f} m deep does not fit a byte at {CM_PER_STEP} cm steps; raise CM_PER_STEP")
+    q = np.round(crop * 100 / CM_PER_STEP).astype(np.uint8)
     rows, cols = q.shape[1:]
     per_row = max(1, 4096 // cols)
     atlas = np.zeros((math.ceil(len(q) / per_row) * rows, per_row * cols), np.uint8)
@@ -131,12 +138,14 @@ def pack(out, thickness, z, zone, cell):
     dist = np.hypot(fr * OUT_CELL_M - zr.mean() * cell, fc * OUT_CELL_M - zc.mean() * cell)
     ground = z[np.clip((fr + 0.5) * OUT_CELL_M / cell, 0, z.shape[0] - 1).astype(int),
                np.clip((fc + 0.5) * OUT_CELL_M / cell, 0, z.shape[1] - 1).astype(int)]
+    # the model's own peak; the 2 s snapshots on a 10 m grid miss the deepest moments
+    deepest, _ = read_asc(glob.glob(os.path.join(out, "peakFiles", "*_pft.asc"))[0])
     used = configparser.ConfigParser()
     used.read(glob.glob(os.path.join(out, "configurationFiles", "headwall_*.ini"))[0])
     mass = np.loadtxt(glob.glob(os.path.join(out, "mass_*.txt"))[0], delimiter=",", skiprows=1)
     # AvaFrame ends a run itself once the flow's kinetic energy falls below 1% of its peak
     return dict(thickness_m=thickness, file=name, frames=len(q), per_row=per_row, rows=int(rows), cols=int(cols),
-                origin_cells=[int(r0), int(c0)], times_s=[t for t, _ in steps], max_m=round(float(peak.max()), 1),
+                origin_cells=[int(r0), int(c0)], times_s=[t for t, _ in steps], max_m=round(float(deepest.max()), 1),
                 runout_m=round(float(dist.max()), -1), drop_m=round(float(z[zone].max() - ground.min()), -1),
                 toe_m=round(float(ground.min())), stopped_s=round(steps[-1][0]),
                 friction=used["GENERAL"]["frictModel"], volume_m3=round(mass[0, 1] / float(used["GENERAL"]["rho"]), -2))

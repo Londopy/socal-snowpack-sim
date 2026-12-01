@@ -239,7 +239,7 @@ async function texture(kind) {
   const region = place.kind === "region";
   const w = region ? 2560 : 2048;
   const h = region ? Math.round((w * (bbox[3] - bbox[1])) / (bbox[2] - bbox[0])) : 2048;
-  const zoom = { region: 11, peak: 15, detail: 16 }[place.kind];
+  const zoom = place.id === "runout" ? 15 : { region: 11, peak: 15, detail: 16 }[place.kind];
   const res = await stitch(kind, bbox, zoom, w, h, abort.signal);
   if (res.missing) status(`${res.missing} of ${res.total} USGS map tiles didn't load, so parts of this layer are blank.`, true);
   const tex = finishTexture(new THREE.CanvasTexture(res.canvas), THREE.SRGBColorSpace);
@@ -614,10 +614,8 @@ async function showPlace(place, cam) {
   scene.setLidar(null);
   scene.setTexture(null);
   scene.uniforms.uHatch.value = 8;
-  if (cam) {
-    scene.camera.position.copy(cam.pos);
-    scene.controls.target.copy(cam.target);
-  }
+  // through fly, so a camera move still running from the last place cannot carry on here
+  if (cam) scene.fly(cam.pos, cam.target, 0);
 }
 
 let regionDem;
@@ -718,7 +716,7 @@ function setTitle() {
   const p = state.peak && peakBy(state.peak);
   if (state.view === "flow") {
     $("sheet-title").textContent = "Baldy Bowl run-out";
-    $("sheet-sub").textContent = "AvaFrame's dense-flow avalanche model on 3 m USGS terrain, from the headwall release zone down the drainage below the bowl.";
+    $("sheet-sub").textContent = "AvaFrame's dense-flow avalanche model on USGS lidar terrain, from the headwall release zone down the drainage below the bowl.";
     $("sheet-note").textContent = "Computed flow · Mt. Baldy";
     document.title = "Baldy Bowl run-out · SoCal Snowpack Sim";
     return;
@@ -1009,9 +1007,9 @@ function flowCamera(place) {
   const d = run.rows * cell;
   const tall = scene.camera.aspect < 1;
   const x = c0 * cell - place.width / 2 + w * (tall ? 0.5 : 0.95);
-  const z = r0 * cell - place.depth / 2 + d * 0.44;
+  const z = r0 * cell - place.depth / 2 + d * (tall ? 0.55 : 0.5);
   const target = new THREE.Vector3(x, heightAt(place.dem, x / place.width + 0.5, z / place.depth + 0.5), z);
-  const dist = fitDistance(w * (tall ? 1.2 : 2.3), d * 0.95);
+  const dist = fitDistance(w * (tall ? 1.2 : 2.3), d * (tall ? 1.4 : 1.25));
   return { pos: target.clone().add(new THREE.Vector3(0, dist * 0.8, dist * 0.6)), target };
 }
 
@@ -1029,7 +1027,7 @@ async function goFlow(thickness) {
     run = thickness ? flowMeta.runs.find((r) => r.thickness_m === thickness) : nearestRun(slideFor?.depth ?? 0.8);
     const [dem, frames] = await Promise.all([
       flowDem || loadHeights(`${BASE}data/bowl/domain.png`, signal),
-      flowFrames.get(run.file) || Flow.load(BASE, flowMeta, run, signal),
+      flowFrames.get(run.file) || Flow.load(BASE, run, signal),
     ]);
     flowDem = dem;
     flowFrames.set(run.file, frames);
@@ -1064,17 +1062,18 @@ async function goFlow(thickness) {
     setDay(state.day);
     syncControls();
   }
-  flowBox(run);
+  flowBox(run, Boolean(thickness));
   playFlow();
 }
 
-function flowBox(run) {
+function flowBox(run, picked) {
   const cm = Math.round(run.thickness_m * 100);
   $("slidebox").hidden = false;
   $("slide-ctl").hidden = false;
   $("slide-title").textContent = `Computed flow from a ${cm} cm release`;
-  $("slide-why").textContent = `${flowMeta.model}, an open-source avalanche flow model, released the whole headwall zone at once, ${cm} cm thick (about ${run.volume_m3.toLocaleString()} m³), and computed where the snow goes. The flow is computed; the release is not. Nothing here says this slope will fail, or when.`;
-  $("slide-note").textContent = "A hypothetical release, not a forecast. No trees, boulders or snow picked up on the way are modelled, and the friction is AvaFrame's default, set from Alpine avalanches. Dark is moving snow; the pale tint is ground it has crossed.";
+  $("slide-why").textContent = `${flowMeta.model}, an open-source avalanche flow model, released the whole headwall zone at once, ${cm} cm thick (about ${run.volume_m3.toLocaleString()} m³), and computed where the snow goes on a 5 m mesh. The flow is computed; the release is hypothetical. Nothing here says this slope will fail, or when.`;
+  const size = { samosATSmall: "small", samosATMedium: "medium", samosAT: "large" }[run.friction];
+  $("slide-note").textContent = `Not a forecast. No trees, boulders or snow picked up on the way are modelled. Friction is AvaFrame's default for a ${size} avalanche, set from Alpine avalanches; it picks that class by volume, so the three releases don't all share one. Dark is moving snow; the pale tint is ground it has crossed.`;
   $("slide-storm").hidden = true;
   $("slide-flow").hidden = true;
   $("slide-back").textContent = "Drawn slide";
@@ -1084,6 +1083,8 @@ function flowBox(run) {
     .map((r) => `<button type="button" role="radio" aria-checked="${r === run}" data-th="${r.thickness_m}">${Math.round(r.thickness_m * 100)} cm</button>`)
     .join("");
   for (const b of pick.querySelectorAll("button")) b.addEventListener("click", () => goFlow(Number(b.dataset.th)));
+  // the picker was rebuilt under a keyboard user's focus
+  if (document.activeElement === document.body && picked) pick.querySelector('[aria-checked="true"]').focus();
 }
 
 function playFlow() {
@@ -1101,7 +1102,7 @@ function playFlow() {
 function flowDone() {
   flow.running = false;
   const r = flowRun;
-  $("slide-result").textContent = `In this run the flow reached about ${r.runout_m.toLocaleString()} m from the release and stopped near ${(Math.round((r.toe_m * FT) / 100) * 100).toLocaleString()} ft, ${r.drop_m.toLocaleString()} m below the crown, after ${r.stopped_s} s. It was up to ${r.max_m} m deep in the gully.`;
+  $("slide-result").textContent = `In this model run the flow reached about ${r.runout_m.toLocaleString()} m in a straight line from the middle of the release zone and stopped near ${(Math.round((r.toe_m * FT) / 100) * 100).toLocaleString()} ft, ${r.drop_m.toLocaleString()} m below the crown, after ${r.stopped_s} s of model time (played here ${FLOW_SPEED} times faster). At its deepest it was ${r.max_m} m.`;
 }
 
 let overBeforeBowl = "all";
