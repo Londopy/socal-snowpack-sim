@@ -21,6 +21,14 @@ what appears on its GitHub release page.
 - Findings for each peak: the days each problem shows up on its steep terrain in the three playable winters,
   how it ranks against the other peaks, and which slopes carry each problem. Click a day to go to it.
 - Clicking a problem's row in the peak sidebar, or its name under a rose, goes to its next day.
+- The three-ranges map can be explored freely: drag to move, zoom toward the pointer, and the terrain,
+  satellite and topo sharpen to about 8 m wherever you look. The link keeps your place.
+- Optional trails and roads on every map, from the USGS National Map.
+
+### Changed
+
+- On the three-ranges map a drag now moves the map and a right-drag turns it. Peak views still orbit.
+- The three-ranges map eases from 2.2x vertical exaggeration to true scale as you zoom in.
 
 ### Fixed
 

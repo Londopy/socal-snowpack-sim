@@ -330,6 +330,12 @@ legend { padding: 0; margin-bottom: 8px; }
 .opt:hover .name { color: var(--red); }
 .toggle { display: flex; gap: 8px; align-items: center; padding: 3px 0 8px; cursor: pointer; font-size: 14.5px; }
 .toggle input { accent-color: var(--ink); width: 16px; height: 16px; margin: 0 4px 0 1px; }
+.lines { display: grid; grid-template-columns: 1fr 1fr; gap: 0 10px; margin-top: 8px; }
+.lines .toggle { padding: 3px 0; }
+.lines i { width: 26px; margin-left: 2px; }
+/* the map draws these the same in light and dark, so the samples keep the map's own colours */
+.k-road { height: 2px; background: #2b2a33; box-shadow: 0 0 0 1.5px #f4f1e6; }
+.k-trail { border-top: 2px dashed #b23c25; }
 
 .roses h2 { margin-bottom: 8px; }
 .rose-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }

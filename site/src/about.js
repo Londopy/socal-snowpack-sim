@@ -12,10 +12,15 @@ and runs courses.</p>
 <h3>What you are looking at</h3>
 <ul>
   <li><b>Terrain:</b> USGS 3DEP elevation from the AWS Terrain Tiles, about 8 m per pixel around each peak (shown at about 14 m)
-  and about 130 m for the range overview. Peak views are true scale; the overview is stretched vertically so the ranges read.</li>
+  and about 130 m for the range overview. Zoom into the overview and it loads the same elevation tiles live, down to
+  about 8 m. Peak views are true scale; the overview is stretched vertically so the ranges read, and eases back to true
+  scale as you close in.</li>
   <li><b>Lidar hillshade:</b> rendered by the USGS 3DEP elevation service, which uses 1 m lidar wherever it has been flown.
   The painted relief borrows its fine detail.</li>
   <li><b>Satellite and topo:</b> USGS National Map imagery and topo basemaps, loaded live.</li>
+  <li><b>Trails and roads:</b> the USGS National Map's transportation data: highways, connecting roads, Forest Service
+  roads, 4WD roads and trails. City streets are left out. A line here does not mean a road or trail is open, maintained
+  or findable under snow.</li>
   <li><b>Simulated snow and problems:</b> three winters from the repo's model (dry, typical and big: the 10th, 50th and 90th
   percentile of snowfall at 8,500-9,500 ft among its 400 simulated winters). The model works on 8 aspects and 5 elevation
   bands on a 38&deg; slope; the map blends those cells across the real slopes. Problems are only drawn on 30-50&deg;
@@ -43,13 +48,16 @@ and runs courses.</p>
 </ul>
 
 <h3>Keys</h3>
-<p>Drag to orbit, right-drag or two fingers to pan, scroll or pinch to zoom. Space plays and pauses, the arrow keys step a
-day (Shift for a week), 1-6 switch map layers, Esc closes a panel or the tour.</p>
+<p>On the three-ranges map, drag to move, right-drag or two fingers to turn and tilt, and scroll or pinch to zoom toward
+the pointer. In a peak view, drag to orbit and right-drag or two fingers to pan. Space plays and pauses, the arrow keys
+step a day (Shift for a week), 1-6 switch map layers, Esc closes a panel or the tour.</p>
 
 <h3>Credits and licences</h3>
 <ul>
   <li>Elevation: Terrain Tiles on AWS Open Data, built from USGS 3DEP. Lidar hillshade, imagery and topo: USGS The National
   Map. US Government works, public domain.</li>
+  <li>Trails and roads: USGS The National Map, National Transportation Dataset, built on U.S. Census Bureau TIGER/Line and
+  U.S. Forest Service data. Public domain.</li>
   <li>Peak list cross-checked against the Sierra Club Hundred Peaks Section list.</li>
   <li>Built with three.js and Vite (MIT, <a href="licenses/three.txt">three.js licence</a>). Type: Barlow and Barlow
   Condensed by Jeremy Tribby, <a href="licenses/barlow.txt">SIL Open Font License</a>.</li>

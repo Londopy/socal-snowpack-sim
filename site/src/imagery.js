@@ -14,10 +14,11 @@ export async function stitch(kind, bbox, zoom, width, height, signal) {
   const px1 = (x1 + WORLD / 2) * scale;
   const py0 = (WORLD / 2 - y1) * scale;
   const py1 = (WORLD / 2 - y0) * scale;
-  const tx0 = Math.floor(px0 / 256);
-  const tx1 = Math.floor(px1 / 256);
-  const ty0 = Math.floor(py0 / 256);
-  const ty1 = Math.floor(py1 / 256);
+  // a bbox that ends exactly on a tile edge must not pull in the row or column beyond it
+  const tx0 = Math.floor(px0 / 256 + 1e-6);
+  const tx1 = Math.ceil(px1 / 256 - 1e-6) - 1;
+  const ty0 = Math.floor(py0 / 256 + 1e-6);
+  const ty1 = Math.ceil(py1 / 256 - 1e-6) - 1;
   const canvas = document.createElement("canvas");
   canvas.width = width;
   canvas.height = height;

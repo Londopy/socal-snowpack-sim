@@ -16,6 +16,8 @@ function gridTexture() {
 
 const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 blank.needsUpdate = true;
+const noLines = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
+noLines.needsUpdate = true;
 
 export class Scene {
   constructor(canvas) {
@@ -58,7 +60,23 @@ export class Scene {
       uInk: { value: new THREE.Color("#2b2a33") },
       uClock: { value: false },
       uDaylight: { value: 1 },
+      uTile: { value: false },
+      uOwnTex: { value: false },
+      uOwnLines: { value: false },
+      uTileTex: { value: blank },
+      uTileLines: { value: noLines },
+      uLines: { value: noLines },
+      uShow: { value: new THREE.Vector2(0, 0) },
+      uRoad: { value: new THREE.Color("#2b2a33") },
+      uTrail: { value: new THREE.Color("#b23c25") },
+      uCase: { value: new THREE.Color("#f4f1e6") },
+      uMasked: { value: false },
+      uMask: { value: blank },
+      uMaskScale: { value: new THREE.Vector2(1, 1) },
+      uMaskOffset: { value: new THREE.Vector2(0, 0) },
+      uSheet: { value: new THREE.Vector4() },
     };
+    this.fogMin = 0;
     this.mapSun = sun;
     this.skirtUniforms = {
       uExag: this.uniforms.uExag,
@@ -101,8 +119,9 @@ export class Scene {
   frame() {
     if (this.tween) this.tween();
     this.controls.update();
+    this.roam?.();
     // haze the far side of whatever is in view, like aerial perspective on a painted relief
-    this.uniforms.uFogFar.value = this.camera.position.distanceTo(this.controls.target) * 2.2;
+    this.uniforms.uFogFar.value = Math.max(this.camera.position.distanceTo(this.controls.target) * 2.2, this.fogMin);
     this.renderer.render(this.scene, this.camera);
     for (const fn of this.listeners) fn();
   }
@@ -114,6 +133,7 @@ export class Scene {
       m.geometry.dispose();
     }
     this.uniforms.uExag.value = exag;
+    this.uniforms.uSheet.value.set(-widthM / 2, -depthM / 2, widthM / 2, depthM / 2);
     this.mesh = new THREE.Mesh(terrainGeometry(dem, widthM, depthM), this.material);
     this.skirt = new THREE.Mesh(skirtGeometry(dem, widthM, depthM), this.skirtMaterial);
     this.scene.add(this.mesh, this.skirt);
@@ -130,6 +150,66 @@ export class Scene {
   setLidar(tex) {
     this.uniforms.uLidar.value = tex || blank;
     this.uniforms.uHasLidar.value = Boolean(tex);
+  }
+
+  // one set of lines draped over the whole sheet, or null
+  setLines(tex) {
+    this.uniforms.uLines.value = tex || noLines;
+  }
+
+  showLines(roads, trails) {
+    this.uniforms.uShow.value.set(roads ? 1 : 0, trails ? 1 : 0);
+  }
+
+  // hide the sheet wherever the mask says detail tiles are drawn; null puts it all back
+  setMask(tex, scale, offset) {
+    this.uniforms.uMasked.value = Boolean(tex);
+    this.uniforms.uMask.value = tex || blank;
+    if (!tex) return;
+    this.uniforms.uMaskScale.value.fromArray(scale);
+    this.uniforms.uMaskOffset.value.fromArray(offset);
+  }
+
+  // a detail tile shares every uniform with the sheet except its own basemap and lines
+  tileMaterial() {
+    const uniforms = {
+      ...this.uniforms,
+      uTile: { value: true },
+      uOwnTex: { value: false },
+      uOwnLines: { value: false },
+      uTileTex: { value: blank },
+      uTileLines: { value: noLines },
+    };
+    return new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms, side: THREE.DoubleSide });
+  }
+
+  setTileTexture(material, tex) {
+    material.uniforms.uTileTex.value = tex || blank;
+    material.uniforms.uOwnTex.value = Boolean(tex);
+  }
+
+  setTileLines(material, tex) {
+    material.uniforms.uTileLines.value = tex || noLines;
+    material.uniforms.uOwnLines.value = Boolean(tex);
+  }
+
+  finishTexture(tex, colorSpace) {
+    tex.colorSpace = colorSpace;
+    tex.flipY = false;
+    tex.anisotropy = this.renderer.capabilities.getMaxAnisotropy();
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // "map": drag moves the sheet and zoom heads for the pointer. "orbit": drag turns the terrain
+  setControls(mode) {
+    const map = mode === "map";
+    const c = this.controls;
+    c.zoomToCursor = map;
+    c.mouseButtons.LEFT = map ? THREE.MOUSE.PAN : THREE.MOUSE.ROTATE;
+    c.mouseButtons.RIGHT = map ? THREE.MOUSE.ROTATE : THREE.MOUSE.PAN;
+    c.touches.ONE = map ? THREE.TOUCH.PAN : THREE.TOUCH.ROTATE;
+    c.touches.TWO = map ? THREE.TOUCH.DOLLY_ROTATE : THREE.TOUCH.DOLLY_PAN;
   }
 
   setLayer(name) {

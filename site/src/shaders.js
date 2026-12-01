@@ -7,12 +7,14 @@ varying vec3 vNormal;
 varying vec2 vUv;
 varying float vElev;
 varying float vDist;
+varying vec2 vXZ;
 
 void main() {
   vUv = uv;
   vElev = position.y;
   vec3 p = vec3(position.x, position.y * uExag, position.z);
   vec4 world = modelMatrix * vec4(p, 1.0);
+  vXZ = world.xz;
   vNormal = normalize(vec3(normal.x, normal.y / uExag, normal.z));
   vec4 mv = viewMatrix * world;
   vDist = -mv.z;
@@ -45,11 +47,27 @@ uniform vec3 uProblemColor[4];
 uniform vec3 uInk;
 uniform bool uClock;
 uniform float uDaylight;
+uniform bool uTile;         // a detail tile drawn over the sheet
+uniform bool uOwnTex;
+uniform bool uOwnLines;
+uniform sampler2D uTileTex;
+uniform sampler2D uTileLines;
+uniform sampler2D uLines;   // r roads, g trails, b the pale casing under roads
+uniform vec2 uShow;         // roads, trails
+uniform vec3 uRoad;
+uniform vec3 uTrail;
+uniform vec3 uCase;
+uniform bool uMasked;
+uniform sampler2D uMask;    // where detail tiles cover the sheet
+uniform vec2 uMaskScale;
+uniform vec2 uMaskOffset;
+uniform vec4 uSheet;        // west, north, east and south edges of the sheet
 
 varying vec3 vNormal;
 varying vec2 vUv;
 varying float vElev;
 varying float vDist;
+varying vec2 vXZ;
 
 const float BAND0 = 2000.0;
 const float BANDW = 300.0;
@@ -117,6 +135,14 @@ float pattern(int k, float v) {
 }
 
 void main() {
+  // a tile keeps to the sheet, and borrows the sheet's basemap and lines until its own arrive
+  vec2 suv = vUv;
+  if (uTile) {
+    if (vXZ.x < uSheet.x || vXZ.y < uSheet.y || vXZ.x > uSheet.z || vXZ.y > uSheet.w) discard;
+    suv = (vXZ - uSheet.xy) / (uSheet.zw - uSheet.xy);
+  } else if (uMasked && texture2D(uMask, vUv * uMaskScale + uMaskOffset).r > 0.5) {
+    discard;
+  }
   vec3 n = normalize(vNormal);
   // n is the exaggerated normal, right for shading; slope classes need the true-scale one
   vec3 nt = normalize(vec3(n.x, n.y * uExag, n.z));
@@ -127,7 +153,7 @@ void main() {
   vec3 shadow = srgb(vec3(0.31, 0.37, 0.53));
   vec3 col;
 
-  if (uLayer == 0 || !uHasTex) {
+  if (uLayer == 0 || !(uHasTex || uOwnTex)) {
     vec3 base = ramp(vElev);
     vec3 warm = mix(base, srgb(vec3(0.96, 0.88, 0.62)), smoothstep(0.62, 1.0, shade) * 0.4);
     float detail = 1.0;
@@ -137,7 +163,7 @@ void main() {
     float g = pow(clamp((texture2D(uTex, vUv).r - 0.28) / 0.66, 0.0, 1.0), 1.15);
     col = mix(srgb(vec3(0.17, 0.19, 0.26)), srgb(vec3(0.95, 0.95, 0.92)), g);
   } else {
-    vec3 t = texture2D(uTex, vUv).rgb;
+    vec3 t = uOwnTex ? texture2D(uTileTex, vUv).rgb : texture2D(uTex, suv).rgb;
     col = t * (0.72 + 0.42 * lit);
   }
 
@@ -218,6 +244,11 @@ void main() {
     bool inside = da < 22.5 && vElev >= lo && vElev < lo + BANDW && slope >= 25.0;
     col = inside ? mix(col, srgb(vec3(0.76, 0.27, 0.18)), 0.55) : mix(col, vec3(dot(col, vec3(0.33))), 0.35);
   }
+
+  vec3 ln = uOwnLines ? texture2D(uTileLines, vUv).rgb : texture2D(uLines, suv).rgb;
+  col = mix(col, uCase, ln.b * uShow.x * 0.85);
+  col = mix(col, uRoad, ln.r * uShow.x);
+  col = mix(col, uTrail, ln.g * uShow.y);
 
   float fog = smoothstep(uFogFar * 0.45, uFogFar, vDist);
   col = mix(col, uPaper, fog * 0.55);
