@@ -185,7 +185,7 @@ def _indices(s, water, e, snow, p):
     loose = q.loose_base + q.loose_new * newish
     wet = np.clip(water / h.wet_water_full_mm, 0, 1) * loose
     wet = np.maximum(wet, q.wet_new_weight * newish * (e > q.wet_new_sun_wm2))
-    no_refreeze = s.thaw_h > h.no_refreeze_h
+    no_refreeze = s.warm_h > h.no_refreeze_h
     wet = np.where((s.mf_cycles >= q.corn_cycles) & ~no_refreeze, wet * q.corn_wet_factor, wet)
     wet = np.where(no_refreeze, wet * q.no_refreeze_factor, wet)
 
@@ -220,7 +220,8 @@ def _refreeze(s, t_c, p):
     s = replace(s, kind=with_top(s.kind, t, np.where(cycle, CRUST, top_value(s.kind, t))),
                 swe_mm=with_top(s.swe_mm, t, top_value(s.swe_mm, t) + np.where(cycle, liq, 0.0)),
                 liquid_mm=with_top(s.liquid_mm, t, np.where(cycle, 0.0, liq)),
-                mf_cycles=s.mf_cycles + cycle, thaw_h=np.where(cycle, 0.0, s.thaw_h))
+                mf_cycles=s.mf_cycles + cycle, thaw_h=np.where(cycle, 0.0, s.thaw_h),
+                warm_h=np.where(t_c > 0, s.warm_h + 1, 0.0))
     return s, cycle
 
 

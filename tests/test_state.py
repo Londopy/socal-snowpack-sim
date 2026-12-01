@@ -88,6 +88,17 @@ def test_wrong_version_is_refused(tmp_path):
         load_state(path)
 
 
+def test_a_file_from_before_warm_h_is_refused(tmp_path):
+    path = tmp_path / "state.npz"
+    save_state(empty_state((), P), path)
+    data = dict(np.load(path))
+    data["version"] = np.array(1)
+    del data["warm_h"]
+    np.savez_compressed(path, **data)
+    with pytest.raises(ValueError, match="version 1, this code reads version 2"):
+        load_state(path)
+
+
 def test_lead_shape():
     s = empty_state((34,), P)
     assert s.new_mm.shape == (34, NB, 8)

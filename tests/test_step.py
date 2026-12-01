@@ -258,3 +258,29 @@ def test_peaks_keep_their_own_wind():
         s1, _ = step(one, snowy, P)
         _, o1 = step(s1, hour(-8, h=1, wind=w, wind_from=225.0), P)
         np.testing.assert_allclose(o_many.wind[i], o1.wind)
+
+
+def wet_by_day(t_mean, half, days=3):
+    """Highest wet index on a south slope at 8,500-9,500 ft on each of some sunny days, on old corn snow."""
+    s, out = crusted(old_pack(300, hours=72)), []
+    for _ in range(days):
+        s, outs = run(s, day(t_mean, half, band=2))
+        out.append(max(float(o.wet[2, S]) for o in outs))
+    return s, out
+
+
+def test_nights_just_below_freezing_are_not_a_stuck_thaw():
+    _, wet = wet_by_day(1.5, 2.0)  # nights at -0.5 C
+    assert max(wet) < P.levels.considerable
+
+
+def test_days_and_nights_above_freezing_are_a_stuck_thaw():
+    s, wet = wet_by_day(5.0, 2.0)  # never below 3 C
+    assert wet[0] < P.levels.considerable <= wet[2]
+    assert s.warm_h[2, S] == 72
+
+
+def test_one_freezing_hour_ends_the_warm_run():
+    s, _ = wet_by_day(5.0, 2.0, days=2)
+    s, _ = run(s, [hour(0.0, h=3)])
+    assert (s.warm_h == 0).all()

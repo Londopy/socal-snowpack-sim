@@ -12,7 +12,7 @@ from .grid import NB
 
 EMPTY, NEW, SETTLED, FACET, CRUST = 0, 1, 2, 3, 4
 LAYER_FIELDS = ("swe_mm", "kind", "age_h", "facet", "liquid_mm")
-VERSION = 1
+VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -31,6 +31,7 @@ class State:
     melt_since_mm: np.ndarray    # water through the pack since the weak layer was buried
     thaw_h: np.ndarray           # hours the surface has held water since it last refroze
     since_wet_h: np.ndarray      # hours since the surface was last wet
+    warm_h: np.ndarray           # hours in a row the air at the band has been above freezing
     hour_index: int
 
 
@@ -42,7 +43,8 @@ def empty_state(lead, p):
                  facet=np.zeros(layers), liquid_mm=np.zeros(layers),
                  new_mm=z, dry_mm=z.copy(), wind_slab=z.copy(), bond_bad=z.copy(), mf_cycles=z.copy(),
                  hours_since_snow=np.full(zone, p.daily.age_init_days * 24), melt_since_mm=z.copy(),
-                 thaw_h=z.copy(), since_wet_h=np.full(zone, p.daily.age_init_days * 24), hour_index=0)
+                 thaw_h=z.copy(), since_wet_h=np.full(zone, p.daily.age_init_days * 24), warm_h=z.copy(),
+                 hour_index=0)
 
 
 def top(s):
