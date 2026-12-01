@@ -742,12 +742,13 @@ function placeMarkers() {
       const el = document.createElement("div");
       el.className = `marker extra place place-${kinds[kind]}`;
       // after every summit, trailheads ahead of the rest
-      el.dataset.rank = -3e4 - kind;
+      // and among one kind, those with a name of their own ahead of those without
+      el.dataset.rank = -3e4 - kind - (name ? 0 : 0.5);
       const label = document.createElement("span");
       label.textContent = name || PLACE_NAMES[kinds[kind]];
       el.append(label);
       box.append(el);
-      markers.set(`place:${i}`, { el, at, extra: true });
+      markers.set(`place:${i}`, { el, at, extra: true, place: true });
     });
   }
   if (state.summits) {
@@ -795,7 +796,7 @@ let markerView = "";
 let markersAt = 0;
 function updateMarkers() {
   const cam = scene.camera;
-  const view = `${cam.position.toArray()} ${cam.quaternion.toArray()} ${scene.uniforms.uExag.value} ${scene.canvas.clientWidth}x${scene.canvas.clientHeight}`;
+  const view = `${cam.position.toArray()} ${cam.quaternion.toArray()} ${scene.uniforms.uExag.value} ${scene.canvas.clientWidth}x${scene.canvas.clientHeight} ${cam.aspect}`;
   const now = performance.now();
   if (!markersMoved && view === markerView && now - markersAt < 500) return;
   markersMoved = false;
@@ -809,7 +810,8 @@ function updateMarkers() {
     m.s = s;
     if (s.visible) shown.push(m);
   }
-  const triangle = (m) => ({ x0: m.s.x - 6, x1: m.s.x + 6, y0: m.s.y - 10, y1: m.s.y });
+  // the ground a marker's own mark takes: a summit triangle, or a place's larger symbol
+  const triangle = (m) => (m.place ? { x0: m.s.x - 9, x1: m.s.x + 9, y0: m.s.y - 17, y1: m.s.y } : { x0: m.s.x - 6, x1: m.s.x + 6, y0: m.s.y - 10, y1: m.s.y });
   // an extra summit only takes up ground once it has found room for its name
   const boxes = shown.filter((m) => !m.extra).map(triangle);
   const triangles = boxes.length;
@@ -831,20 +833,23 @@ function updateMarkers() {
     m.w ||= m.label.offsetWidth;
     m.h ||= m.label.offsetHeight;
     const { x, y } = m.s;
-    const side = m.w / 2 + 9;
+    // a place's symbol is wider and taller than a triangle, so its name sits further out
+    const out = m.place ? 3 : 0;
+    const top = m.place ? 7 : 0;
+    const side = m.w / 2 + 9 + out;
     // above the triangle: centred, or slid so the triangle sits under one end (for labels near an edge)
     const above = (up, dx) => ({
       dx,
       dy: -up,
       lead: up,
-      r: { x0: x + dx - m.w / 2 - 2, x1: x + dx + m.w / 2 + 2, y0: y - 12 - m.h - up, y1: y - 11 - up },
+      r: { x0: x + dx - m.w / 2 - 2, x1: x + dx + m.w / 2 + 2, y0: y - 12 - top - m.h - up, y1: y - 11 - top - up },
       line: up ? { x0: x - 1, x1: x + 1, y0: y - 11 - up, y1: y - 11 } : null,
     });
     const slide = m.w / 2 - 6;
     const spots = [
       above(0, 0),
-      { dx: side, dy: m.h - 1, r: { x0: x + 7, x1: x + 9 + m.w, y0: y - m.h - 1, y1: y + 1 } },
-      { dx: -side, dy: m.h - 1, r: { x0: x - 9 - m.w, x1: x - 7, y0: y - m.h - 1, y1: y + 1 } },
+      { dx: side, dy: m.h - 1, r: { x0: x + 7 + out, x1: x + 9 + out + m.w, y0: y - top - m.h - 1, y1: y - top + 1 } },
+      { dx: -side, dy: m.h - 1, r: { x0: x - 9 - out - m.w, x1: x - 7 - out, y0: y - top - m.h - 1, y1: y - top + 1 } },
     ];
     // there can be hundreds of extra summits, so those stop at the three nearest places
     if (!m.extra) spots.push(above(0, -slide), above(0, slide), ...[16, 32, 48].flatMap((up) => [above(up, 0), above(up, -slide), above(up, slide)]));
@@ -884,9 +889,11 @@ function buildClosure() {
   } catch {
     // storage can be blocked; the notice then shows on every visit
   }
-  $("closure").hidden = dismissed || Date.now() >= CLOSURE_ENDS;
-  // with the notice gone there would be nothing left to switch the hatching off with
-  if ($("closure").hidden) state.closure = false;
+  const over = Date.now() >= CLOSURE_ENDS;
+  // A link that asks for the hatching brings a dismissed notice back for the visit, so there
+  // is still a button to switch it off with
+  $("closure").hidden = over || (dismissed && !state.closure);
+  if (over) state.closure = false;
   $("closure-show").addEventListener("click", () => {
     state.closure = !state.closure;
     setLines();

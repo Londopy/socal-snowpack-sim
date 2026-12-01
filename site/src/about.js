@@ -25,8 +25,9 @@ and runs courses.</p>
   05-01-26-15, in effect Dec 1, 2026 to Apr 30, 2027 unless lifted early. They and the closed area, which is hatched in red, come
   from the <a href="https://londo.me/baldy-closure-routes/">Mt. Baldy closure routes</a> project. Most are traced by
   computer on a lidar elevation model. They are not GPS tracks and not for navigation: a traced line can cross cliffs,
-  cornices and avalanche paths. While the order is in effect the notice at the top of the page, until it is dismissed, has a Show on map
-  button that hatches the closed area on any map. The hatched area is an approximation, and takes in the ski area and
+  cornices and avalanche paths. While the order is in effect the notice at the top of the page has a Show on map
+  button that hatches the closed area on any map. A link made with the hatching on brings the notice back even
+  after it has been dismissed. The hatched area is an approximation, and takes in the ski area and
   the strip along Mt. Baldy Road that the order leaves open; the Forest Service's
   <a href="https://www.fs.usda.gov/r05/angeles/alerts/mt-baldy-conditions">Exhibit B map</a> is the authority on what is
   closed.</li>
