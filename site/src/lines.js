@@ -1,8 +1,8 @@
-// Trails, roads and routes for the terrain shader to drape over the ground. A canvas does not
-// hold the lines as drawn: each colour channel holds how near the closest line of its kind is,
-// 1 on the line falling to 0 a few pixels away. The shader turns that into a line of the same
-// width on screen however far the canvas is stretched or shrunk, and can switch each kind on
-// or off without a redraw. Roads are in red, trails in green, routes and the closure in blue.
+// Lines for the terrain shader to drape over the ground. A canvas does not hold the lines as
+// drawn: each colour channel holds how near the closest line of its kind is, 1 on the line
+// falling to 0 a few pixels away. The shader turns that into a line of the same width on
+// screen however far the canvas is stretched or shrunk, and can switch each kind on or off
+// without a redraw.
 const BUCKET_M = 8000;
 
 // pixels over which a channel falls from 1 on a line to 0; the shader has the same number
@@ -12,8 +12,9 @@ export const REACH_PX = 6;
 // the canvas is stretched
 const STEPS = 6;
 
-// the channel each class goes in, and its dash pattern in canvas pixels
-const STYLE = {
+// The channel each class goes in, and its dash pattern in canvas pixels.
+// Roads are in red, trails in green, routes and the closure in blue
+export const MAP_LINES = {
   highway: { channel: "#f00" },
   road: { channel: "#f00" },
   track: { channel: "#f00", dash: [5, 3] },
@@ -23,9 +24,20 @@ const STYLE = {
   closure: { channel: "#00f" },
 };
 
+// Ski runs by difficulty, one channel each. White is every channel at once, which the shader
+// reads as a lift, or dashed as a lift or run that is no longer there
+export const SKI_LINES = {
+  easy: { channel: "#f00" },
+  intermediate: { channel: "#0f0" },
+  advanced: { channel: "#00f" },
+  lift: { channel: "#fff" },
+  old: { channel: "#fff", dash: [5, 4] },
+};
+
 export class Lines {
   // each set is a packed file: its origin, step, class names and lines
-  constructor(sets) {
+  constructor(sets, style) {
+    this.style = style;
     this.origin = sets[0].origin;
     this.buckets = new Map();
     this.lines = [];
@@ -95,7 +107,7 @@ export class Lines {
     ctx.globalCompositeOperation = "lighter";
     ctx.globalAlpha = 1 / STEPS;
     ctx.lineJoin = "round";
-    for (const [cls, style] of Object.entries(STYLE)) {
+    for (const [cls, style] of Object.entries(this.style)) {
       const path = new Path2D();
       for (const id of found) {
         const line = this.lines[id];

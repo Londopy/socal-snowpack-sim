@@ -55,6 +55,14 @@ uniform sampler2D uTileLines;
 uniform sampler2D uLines;   // how near the closest road (r), trail (g) and route (b) is, see lines.js
 uniform vec3 uShow;         // roads, trails, routes
 uniform vec3 uRoute;
+uniform bool uOwnSki;
+uniform sampler2D uTileSki;
+uniform sampler2D uSki;     // how near the closest easy (r), intermediate (g) and advanced (b) run is
+uniform bool uShowSki;
+uniform vec3 uSkiEasy;
+uniform vec3 uSkiMid;
+uniform vec3 uSkiHard;
+uniform vec3 uSkiLift;
 uniform vec3 uRoad;
 uniform vec3 uTrail;
 uniform vec3 uCase;
@@ -133,6 +141,13 @@ float stroke(float v, float reach, float texelsPerPixel) {
   return clamp(reach + 0.5 - d, 0.0, 1.0) * step(0.02, v) * clamp(2.5 / texelsPerPixel, 0.5, 1.0);
 }
 
+// Texels of a canvas per screen pixel. Seen at a slant a canvas is squeezed one way, and the
+// less squeezed way is the one that keeps lines thin
+float texelsPerPixel(vec2 uv, ivec2 size) {
+  vec2 t = uv * vec2(size);
+  return max(min(length(dFdx(t)), length(dFdy(t))), 0.001);
+}
+
 float pattern(int k, float v) {
   vec2 p = gl_FragCoord.xy / uPixelRatio;
   float w = mix(0.9, 2.6, clamp((v - 0.2) / 0.9, 0.0, 1.0));
@@ -169,10 +184,9 @@ float sunlight(vec2 uv, float h) {
 void main() {
   // a tile keeps to the sheet, and borrows the sheet's basemap and lines until its own arrive
   vec2 suv = uTile ? (vXZ - uSheet.xy) / (uSheet.zw - uSheet.xy) : vUv;
-  // texels of the line canvas per screen pixel; derivatives have to be taken before a discard
-  // Seen at a slant the canvas is squeezed one way; the less squeezed way keeps lines thin
-  vec2 lineUv = (uOwnLines ? vUv : suv) * vec2(uOwnLines ? textureSize(uTileLines, 0) : textureSize(uLines, 0));
-  float perPixel = max(min(length(dFdx(lineUv)), length(dFdy(lineUv))), 0.001);
+  // derivatives have to be taken before a discard
+  float perPixel = texelsPerPixel(uOwnLines ? vUv : suv, uOwnLines ? textureSize(uTileLines, 0) : textureSize(uLines, 0));
+  float skiPerPixel = texelsPerPixel(uOwnSki ? vUv : suv, uOwnSki ? textureSize(uTileSki, 0) : textureSize(uSki, 0));
   if (uTile) {
     if (vXZ.x < uSheet.x || vXZ.y < uSheet.y || vXZ.x > uSheet.z || vXZ.y > uSheet.w) discard;
   } else if (uMasked && texture2D(uMask, vUv * uMaskScale + uMaskOffset).r > 0.5) {
@@ -288,6 +302,17 @@ void main() {
   col = mix(col, uRoad, stroke(ln.r, 0.9, perPixel) * uShow.x);
   col = mix(col, uTrail, stroke(ln.g, 0.9, perPixel) * uShow.y);
   col = mix(col, uRoute, stroke(ln.b, 1.3, perPixel) * uShow.z);
+
+  if (uShowSki) {
+    vec3 sk = uOwnSki ? texture2D(uTileSki, vUv).rgb : texture2D(uSki, suv).rgb;
+    // a lift is in every channel at once, so what the three share is the lift
+    float lift = min(sk.r, min(sk.g, sk.b));
+    col = mix(col, uCase, stroke(max(sk.r, max(sk.g, sk.b)), 2.6, skiPerPixel) * 0.85);
+    col = mix(col, uSkiEasy, stroke(sk.r - lift, 1.3, skiPerPixel));
+    col = mix(col, uSkiMid, stroke(sk.g - lift, 1.3, skiPerPixel));
+    col = mix(col, uSkiHard, stroke(sk.b - lift, 1.3, skiPerPixel));
+    col = mix(col, uSkiLift, stroke(lift, 0.9, skiPerPixel));
+  }
 
   float fog = smoothstep(uFogFar * 0.45, uFogFar, vDist);
   col = mix(col, uPaper, fog * 0.55);

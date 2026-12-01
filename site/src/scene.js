@@ -18,6 +18,8 @@ const blank = new THREE.DataTexture(new Uint8Array([255, 255, 255, 255]), 1, 1);
 blank.needsUpdate = true;
 const noLines = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
 noLines.needsUpdate = true;
+// the sheet's sampler, a tile's own, and the flag that says the tile has one
+const OVERLAY = { lines: ["uLines", "uTileLines", "uOwnLines"], ski: ["uSki", "uTileSki", "uOwnSki"] };
 
 export class Scene {
   constructor(canvas) {
@@ -71,6 +73,14 @@ export class Scene {
       uRoad: { value: new THREE.Color("#2b2a33") },
       uTrail: { value: new THREE.Color("#b23c25") },
       uCase: { value: new THREE.Color("#f4f1e6") },
+      uOwnSki: { value: false },
+      uTileSki: { value: noLines },
+      uSki: { value: noLines },
+      uShowSki: { value: false },
+      uSkiEasy: { value: new THREE.Color("#2b8a3e") },
+      uSkiMid: { value: new THREE.Color("#1864ab") },
+      uSkiHard: { value: new THREE.Color("#141414") },
+      uSkiLift: { value: new THREE.Color("#e8590c") },
       uMasked: { value: false },
       uMask: { value: blank },
       uMaskScale: { value: new THREE.Vector2(1, 1) },
@@ -166,9 +176,13 @@ export class Scene {
     this.uniforms.uHasLidar.value = Boolean(tex);
   }
 
-  // one set of lines draped over the whole sheet, or null
-  setLines(tex) {
-    this.uniforms.uLines.value = tex || noLines;
+  // one canvas of lines ("lines" or "ski") draped over the whole sheet, or null
+  setOverlay(name, tex) {
+    this.uniforms[OVERLAY[name][0]].value = tex || noLines;
+  }
+
+  showSki(on) {
+    this.uniforms.uShowSki.value = on;
   }
 
   showLines(roads, trails, routes) {
@@ -193,6 +207,8 @@ export class Scene {
       uOwnLines: { value: false },
       uTileTex: { value: blank },
       uTileLines: { value: noLines },
+      uOwnSki: { value: false },
+      uTileSki: { value: noLines },
     };
     return new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms, side: THREE.DoubleSide });
   }
@@ -202,9 +218,9 @@ export class Scene {
     material.uniforms.uOwnTex.value = Boolean(tex);
   }
 
-  setTileLines(material, tex) {
-    material.uniforms.uTileLines.value = tex || noLines;
-    material.uniforms.uOwnLines.value = Boolean(tex);
+  setTileOverlay(material, name, tex) {
+    material.uniforms[OVERLAY[name][1]].value = tex || noLines;
+    material.uniforms[OVERLAY[name][2]].value = Boolean(tex);
   }
 
   finishTexture(tex, colorSpace) {
