@@ -17,6 +17,8 @@ import { renderFindings } from "./findings.js";
 import { aboutHTML } from "./about.js";
 import { Tour } from "./tour.js";
 import { buildSearch } from "./search.js";
+import { PathLayer } from "./path.js";
+import { buildMeasure } from "./measure.js";
 import { sunAt, sunSamples, sunTimes, tempAt, clockLabel, timeLabel } from "./sun.js";
 import { SUN_SAMPLES } from "./shaders.js";
 import { Slide } from "./slide.js";
@@ -61,6 +63,8 @@ let scene;
 let roses;
 let strip;
 let tour;
+let paths;
+let measure;
 let current;
 let loadToken = 0;
 let abort = null;
@@ -877,7 +881,7 @@ function updateMarkers() {
   const triangles = boxes.length;
   // the map furniture in the frame counts as taken ground too
   const frame = $("frame").getBoundingClientRect();
-  for (const id of ["scale", "exag", "sheet-note", "mapctl", "clock", "coords", "map-keys"]) {
+  for (const id of ["scale", "exag", "sheet-note", "mapctl", "clock", "coords", "map-keys", "pathbox"]) {
     const r = $(id).getBoundingClientRect();
     if (r.width) boxes.push({ x0: r.left - frame.left, x1: r.right - frame.left, y0: r.top - frame.top, y1: r.bottom - frame.top });
   }
@@ -1200,6 +1204,29 @@ function liftMarkers() {
   markersMoved = true;
 }
 
+// A point's place on the sheet in view, its height and how steep the ground is there, for
+// lines drawn on the map. Null off the sheet
+function groundFor(lat, lon) {
+  const [mx, my] = merc(lat, lon);
+  const b = current.bbox;
+  if (mx < b[0] || mx > b[2] || my < b[1] || my > b[3]) return null;
+  const at = current.pos(lat, lon);
+  if (!at) return null;
+  const e = 10;
+  const rise = Math.hypot(groundAt(at.x + e, at.z) - groundAt(at.x - e, at.z), groundAt(at.x, at.z + e) - groundAt(at.x, at.z - e)) / (2 * e);
+  return { x: at.x, z: at.z, h: groundAt(at.x, at.z), slope: THREE.MathUtils.radToDeg(Math.atan(rise)) };
+}
+
+// lines on the map are read off the ground again when it sharpens, but tiles arrive in
+// bursts, so not for every one
+let retraceTimer = null;
+function retraceSoon() {
+  retraceTimer ||= setTimeout(() => {
+    retraceTimer = null;
+    measure.retrace();
+  }, 400);
+}
+
 async function showPlace(place, cam) {
   endSlide();
   tiles?.dispose();
@@ -1215,10 +1242,14 @@ async function showPlace(place, cam) {
   // the close-ups are already finer than any tile
   if (place.kind !== "detail") {
     tiles = new Tiles(scene, place, tileReport, baked);
-    tiles.changed = liftMarkers;
+    tiles.changed = () => {
+      liftMarkers();
+      retraceSoon();
+    };
     scene.roam = region ? roam : () => tiles.update();
   }
   placeMarkers();
+  measure.retrace();
   for (const name in EXTRAS) if (state[name] && !EXTRAS[name].kinds) showExtras(name);
   showExag(place.exag);
   scene.setOverlay("lines", null);
@@ -1857,6 +1888,7 @@ function keys(e) {
   if (e.key === "Escape") {
     closePanels();
     if (tour.active) tour.end();
+    measure.stop();
     return;
   }
   if (!$("findings").hidden || !$("about").hidden) return;
@@ -1949,10 +1981,23 @@ async function boot() {
   });
   buildViewButtons();
   buildMapKeys();
+  paths = new PathLayer($("paths"));
+  measure = buildMeasure({
+    $,
+    map: scene.canvas,
+    layer: paths,
+    pointAt(x, y) {
+      const hit = current && groundUnder(x, y);
+      return hit ? current.latLon(hit.x, hit.z) : null;
+    },
+    centre: () => current.latLon(scene.controls.target.x, scene.controls.target.z),
+    ground: groundFor,
+  });
   buildClosure();
   scene.onFrame(() => {
     tick();
     updateMarkers();
+    paths.update(scene);
     updateScale();
     updateTilt();
     sunLayer();
