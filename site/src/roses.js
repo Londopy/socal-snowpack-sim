@@ -105,7 +105,7 @@ export class Roses {
         svg.append(tx);
       }
       const cap = document.createElement("figcaption");
-      cap.innerHTML = `<i style="background:var(--p-${key})"></i>${label}`;
+      cap.innerHTML = `<button type="button" data-jump="${key}" title="Go to the next ${label.toLowerCase()} day"><i style="background:var(--p-${key})"></i>${label}</button>`;
       fig.append(svg, cap);
       if (key === "wind") {
         this.why = document.createElement("span");

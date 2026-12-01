@@ -7,6 +7,16 @@ what appears on its GitHub release page.
 
 ## [Unreleased]
 
+### Added
+
+- A Baldy Bowl close-up on 3 m USGS terrain with a drawn slab release. It plays only when the model flags the
+  headwall's slopes, and is labelled as a drawing, not a prediction.
+- A computed run-out for the same release zone at 40, 80 and 120 cm, from AvaFrame's dense-flow model on a
+  4.8 x 6 km grid. The flow is computed; the release is hypothetical.
+- Findings for each peak: the days each problem shows up on its steep terrain in the three playable winters,
+  how it ranks against the other peaks, and which slopes carry each problem. Click a day to go to it.
+- Clicking a problem's row in the peak sidebar, or its name under a rose, goes to its next day.
+
 ### Fixed
 
 - The tour card no longer covers the winter timeline on phones and tablets, or the day line on desktop.
