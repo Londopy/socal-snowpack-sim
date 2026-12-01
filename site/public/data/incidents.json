@@ -30,18 +30,18 @@
       "lat": 33.838,
       "lon": -116.6805,
       "what": "Two people hiking in Snow Creek Canyon, on the north face of San Jacinto, were caught in an avalanche and had to be rescued. The one account read for this map gives the year and no more.",
-      "where": "Placed part of the way up the East Fork of Snow Creek. The report says only Snow Creek Canyon, so it could be a few kilometres off.",
+      "where": "Placed part of the way up the East Fork of Snow Creek. The report says only Snow Creek Canyon, so it could be a mile or two off.",
       "sources": [
         { "name": "The Desert Sun, on Yahoo News", "url": "https://ca.news.yahoo.com/photo-shows-rare-avalanche-southern-144150201.html" }
       ]
     },
     {
       "date": "2021-03-13",
-      "title": "Hiker caught off the trail in Baldy Bowl",
+      "title": "Hiker caught above the Baldy Bowl ski hut",
       "lat": 34.2822,
       "lon": -117.6388,
-      "what": "A hiker who had left the trail was caught and injured by an avalanche about 400 feet above the ski hut, and set off a locator beacon. Low cloud kept a helicopter from lifting him out, so search and rescue volunteers brought him and five other hikers down. His injuries were not life-threatening.",
-      "where": "Placed a little above the San Antonio Ski Hut, as the report describes it.",
+      "what": "A hiker in a group going up Baldy Bowl left the trail and was caught and injured by an avalanche about 400 feet above the ski hut, and set off a locator beacon. Low cloud kept a helicopter from lifting him out, so search and rescue volunteers brought him and five other hikers down. His injuries were not life-threatening.",
+      "where": "Placed just above the San Antonio Ski Hut. The report says about 400 feet above it, without saying whether that is height or distance.",
       "sources": [
         { "name": "San Bernardino County Sheriff", "url": "https://nixle.us/CLF9S" },
         { "name": "CBS Los Angeles", "url": "https://www.cbsnews.com/losangeles/news/6-hikers-including-1-injured-avalanche-rescued-mt-baldy" }
@@ -49,7 +49,7 @@
     },
     {
       "date": "2023-02-26",
-      "title": "Large natural avalanche on San Jacinto's north face",
+      "title": "Large avalanche on San Jacinto's north face",
       "lat": 33.826,
       "lon": -116.681,
       "what": "A large avalanche ran down the north face of San Jacinto and was photographed by someone driving on Interstate 10 near Palm Springs. No one was believed to be on that side of the mountain at the time.",
@@ -61,7 +61,7 @@
     },
     {
       "date": "2023-03-01",
-      "title": "Avalanches bury Mt. Baldy Road",
+      "title": "Mt. Baldy Road buried by avalanches",
       "lat": 34.26325,
       "lon": -117.63352,
       "what": "After a storm that left about 106 inches of snow on Mt. Baldy, avalanches came down onto Mt. Baldy Road below the ski area, cutting off the resort and the homes above. Another covered a stretch of the road the next morning. No one was reported hurt.",

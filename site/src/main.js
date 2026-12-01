@@ -340,7 +340,7 @@ async function showExtras(name) {
     try {
       const file = await (x.data ||= getJSON(`${name}.json`));
       x.rows = file[name];
-      // only the places file sorts its rows into kinds; the empty list marks the other as loaded
+      // only the places file sorts its rows into kinds; the empty list marks the others as loaded
       x.kinds = file.kinds || [];
     } catch (err) {
       x.data = null;
@@ -354,8 +354,8 @@ async function showExtras(name) {
 // what the search box found last; it keeps its name on the map until the box is emptied
 let found = null;
 
-// every name the search box can find: the model's peaks at once, the rest from the same two
-// files as the switches
+// every name the search box can find: the model's peaks at once, the rest from the files
+// behind the Named peaks and Trailheads switches
 let searchNote = "";
 async function searchRows(peaks) {
   let summits;
@@ -409,8 +409,8 @@ function incidentDate(it) {
   return it.date.length > 4 ? LONG_DATE.format(new Date(`${it.date}T00:00:00Z`)) : it.date;
 }
 
-// Open the account of one recorded avalanche, or close it with null. `go` brings the spot
-// into view, unless a peak sheet or close-up already shows it
+// Open the account of one recorded avalanche, or close it with null. `go` takes the
+// three-ranges map to the spot; a click on a diamond does not need it
 function showIncident(i, go = false) {
   const rows = EXTRAS.incidents.rows;
   incidentAt = i;
@@ -436,10 +436,12 @@ function showIncident(i, go = false) {
   $("incident-later").disabled = i === rows.length - 1;
   // a button that has just gone dead under the keyboard hands on to its opposite
   if (document.activeElement?.disabled) $(i ? "incident-earlier" : "incident-later").focus();
-  if (!go) return;
-  // on a phone the card is under the map, and the button that opened it further down still
+  // on a phone the card is under the map, out of sight of whatever opened it
   $("incident-card").scrollIntoView({ block: "nearest" });
-  if (current && (current.kind === "region" || !groundFor(it.lat, it.lon))) lookAt([it.lat, it.lon, 5000, 0, 38]);
+  if (!go) return;
+  // where the card lies over the map, look a little west so the diamond comes out beside it
+  const aside = matchMedia("(min-width: 861px)").matches ? 0.008 : 0;
+  lookAt([it.lat, it.lon - aside, 5000, 0, 38]);
 }
 
 function buildIncidents() {
@@ -450,6 +452,8 @@ function buildIncidents() {
   $("incident-tour").addEventListener("click", () => {
     const n = EXTRAS.incidents.rows.length;
     if (n) showIncident(n - 1, true);
+    // not loaded: ask again, which says so if it fails
+    else showExtras("incidents");
   });
 }
 

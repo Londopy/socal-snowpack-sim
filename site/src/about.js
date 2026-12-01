@@ -76,7 +76,7 @@ and runs courses.</p>
   and a link to it. Each is placed as near as its account allows, which is often no nearer than a canyon or a face,
   and its card says how it was placed. It is far from a full record. Most slides in these mountains are never
   reported, and the map has only those whose accounts were found and read, so ground with no diamond is not ground
-  that has never slid. These are real events, apart from the simulated winters, and the model was not tuned to
+  that has never slid, and is no safer for having none. These are real events, apart from the simulated winters, and the model was not tuned to
   them.</li>
   <li><b>Trails and roads:</b> the USGS National Map's transportation data: highways, connecting roads, Forest Service
   roads, 4WD roads and trails. City streets are left out. A line here does not mean a road or trail is open, maintained
