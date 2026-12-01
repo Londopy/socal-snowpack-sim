@@ -88,6 +88,10 @@ def peak_stats(slug, name, rng):
     for k in KEYS:
         tab = np.array(R["days"][k])
         st["model_days_" + k] = round(float(tab[band[steep], abin[steep]].mean()), 1)
+    # where the steep terrain sits on the model's grid: rows are bands, columns aspects
+    cells = np.zeros((NB, 8))
+    np.add.at(cells, (band[steep], abin[steep]), 1)
+    st["steep_cells_pct"] = np.round(100 * cells / steep.sum(), 1).tolist()
     st["wet_share_of_snow_days_pct"] = round(100 * st["model_days_wet"] / max(st["model_days_snow"], 0.1))
     st["ice_share_of_snow_days_pct"] = round(100 * st["model_days_ice"] / max(st["model_days_snow"], 0.1))
     st["freeze_thaw_share_of_snow_days_pct"] = round(100 * st["model_days_ft"] / max(st["model_days_snow"], 0.1))

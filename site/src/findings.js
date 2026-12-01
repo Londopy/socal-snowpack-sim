@@ -1,4 +1,5 @@
-import { PROBLEMS } from "./winter.js";
+import { PROBLEMS, dayDate, monthStarts } from "./winter.js";
+import { flagList, flaggedDays, nextFlagged, peakCells } from "./flags.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const MONTHS = new Map([["11", "Nov"], ["12", "Dec"], ["1", "Jan"], ["2", "Feb"], ["3", "Mar"], ["4", "Apr"]]);
@@ -172,7 +173,7 @@ function heatmaps(root, model, tip) {
     true,
   );
   const grid = document.createElement("div");
-  grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px 28px";
+  grid.className = "gridset";
   c.append(grid);
   const t = tipper(tip);
   for (const [k, name] of Object.entries(PROBLEMS)) {
@@ -242,7 +243,7 @@ function freezeCard(root, model, tip) {
     true,
   );
   const grid = document.createElement("div");
-  grid.style.cssText = "display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:20px 28px";
+  grid.className = "gridset";
   c.append(grid);
   const t = tipper(tip);
   inkGrid(grid, "Share of snow days with a cycle", share, (v) => Math.round(v), (v) => `${v.toFixed(0)}% of snow-covered days`, t, model);
@@ -305,13 +306,190 @@ function peakTable(root, meta, onPeak) {
   draw();
 }
 
-export function renderFindings(root, model, meta, tip, onPeak) {
-  root.innerHTML = "";
+const RANKED = [
+  ["model_days_storm", "Storm slab days"],
+  ["model_days_wind", "Wind slab days"],
+  ["model_days_wet", "Wet snow days"],
+  ["model_days_persistent", "Persistent slab days"],
+  ["model_days_ice", "Refrozen ice days"],
+  ["model_days_ft", "Freeze-thaw cycles"],
+  ["model_days_snow", "Snow-cover days"],
+];
+
+function shortName(p) {
+  return p.name.replace(" (San Antonio)", "");
+}
+
+function ordinal(n) {
+  const tens = n % 100;
+  if (tens >= 11 && tens <= 13) return `${n}th`;
+  return `${n}${["th", "st", "nd", "rd"][n % 10] || "th"}`;
+}
+
+// one row per problem and winter; a block is a day the problem covers at least a tenth of
+// the peak's steep terrain, taller where it covers more
+function dayBlocks(root, { peak, meta, winters, tip, at, onDay }) {
+  const name = shortName(peak);
+  const c = card(
+    root,
+    `Days each problem shows up on ${name} in three simulated winters`,
+    "The three winters you can play on the map. A block is a day the problem is at or above the model's line on at least a tenth of this peak's steep terrain, and taller blocks cover more of it. Click a block to go to that day, or a problem's name for its next day. These are single winters, and a day counts once a tenth of the terrain is flagged, so the counts can't be set against the 400-winter averages below.",
+    true,
+  );
+  c.style.setProperty("--days", meta.days);
+  const flags = flagList(meta);
+  const cells = peakCells(peak.stats);
+  const t = tipper(tip);
+  const cols = (d, span = 1) => `grid-column:${d + 1} / span ${span};grid-row:1`;
+  const months = [{ d: 0, label: "Nov" }, ...monthStarts(meta.days)];
+  const ticks = months.slice(1).map((m) => `<b style="${cols(m.d)}"></b>`).join("");
+  for (const w of Object.values(winters)) {
+    const here = at.winter === w.key;
+    const box = document.createElement("div");
+    box.className = "daygroup";
+    box.innerHTML = `<h4>${w.label}${here ? " <span>on the map now</span>" : ""}</h4>
+      <div class="dayrow months" aria-hidden="true"><span></span><div class="daytrack">${months.map((m) => `<span style="${cols(m.d, 14)}">${m.label}</span>`).join("")}</div><span></span></div>`;
+    for (const flag of flags) {
+      const share = flaggedDays(w, flag, cells);
+      const days = [...share.keys()].filter((d) => share[d] > 0);
+      const row = document.createElement("div");
+      row.className = "dayrow";
+      const label = `<i style="background:${flag.color}"></i>${flag.name}`;
+      row.innerHTML = `<button type="button" class="daylabel" ${days.length ? "" : "disabled"} title="Go to its next day in the ${w.label.toLowerCase()}">${label}</button>
+        <div class="daytrack">${ticks}${days.map((d) => `<i style="${cols(d)};height:${Math.round(35 + 65 * share[d])}%;background:${flag.color}"></i>`).join("")}${here ? `<u style="${cols(at.day)}"></u>` : ""}</div>
+        <span class="daycount">${days.length ? `${days.length} day${days.length === 1 ? "" : "s"}` : "none"}</span>`;
+      const track = row.querySelector(".daytrack");
+      // blocks are a couple of pixels wide, so aim for the nearest one
+      const near = (e) => {
+        const r = track.getBoundingClientRect();
+        const d = Math.floor(((e.clientX - r.left) / r.width) * meta.days);
+        const reach = Math.max(2, Math.ceil((8 * meta.days) / r.width));
+        let best = null;
+        for (const k of days) if (Math.abs(k - d) <= reach && (best == null || Math.abs(k - d) < Math.abs(best - d))) best = k;
+        return best;
+      };
+      track.addEventListener("pointermove", (e) => {
+        const d = near(e);
+        track.style.cursor = d == null ? "" : "pointer";
+        if (d == null) return t.hide();
+        t.show(e, `<b>${dayDate(d).label} of the simulated ${w.label.toLowerCase()}</b><br>${flag.name} on ${Math.round(100 * share[d])}% of ${name}'s steep terrain`);
+      });
+      track.addEventListener("pointerleave", t.hide);
+      track.addEventListener("click", (e) => {
+        const d = near(e);
+        if (d == null) return;
+        t.hide();
+        onDay({ winter: w.key, day: d, flag });
+      });
+      row.querySelector(".daylabel").addEventListener("click", () => onDay({ winter: w.key, day: nextFlagged(w, flag, cells, here ? at.day : -1), flag }));
+      box.append(row);
+    }
+    c.append(box);
+  }
+}
+
+function rankCard(root, { peak, meta, tip, onPeak }) {
+  const n = meta.peaks.length;
+  const c = card(
+    root,
+    `${shortName(peak)} against the other ${n - 1} peaks`,
+    "Averages per simulated winter over each peak's steep terrain. Every tick is a peak and the red one is this peak. Point at a tick for its name; click it to fly there (the first named, where several share a tick).",
+  );
+  const t = tipper(tip);
+  const others = meta.peaks.filter((p) => p !== peak);
+  for (const [k, label] of RANKED) {
+    const vals = meta.peaks.map((p) => p.stats[k]);
+    const lo = Math.min(...vals);
+    const hi = Math.max(...vals);
+    const pos = (v) => (100 * (v - lo)) / (hi - lo || 1);
+    const mine = peak.stats[k];
+    const rank = 1 + vals.filter((v) => v > mine).length;
+    const tied = vals.filter((v) => v === mine).length > 1;
+    const row = document.createElement("div");
+    row.className = "rankrow";
+    row.innerHTML = `<span>${label}</span>
+      <div class="rankstrip">${others.map((p) => `<i style="left:${pos(p.stats[k]).toFixed(2)}%"></i>`).join("")}<b style="left:${pos(mine).toFixed(2)}%"></b></div>
+      <span class="rankvalue"><b>${mine}</b>${tied ? "tied " : ""}${ordinal(rank)} of ${n}</span>
+      <span class="rankends"><span>${lo}</span><span>${hi}</span></span>`;
+    const strip = row.querySelector(".rankstrip");
+    // ticks are a pixel wide, so take the nearest one, with any peaks that share its value
+    const near = (e) => {
+      const r = strip.getBoundingClientRect();
+      const x = (100 * (e.clientX - r.left)) / r.width;
+      const reach = (100 * 6) / r.width;
+      let best = null;
+      for (const p of others) {
+        const d = Math.abs(pos(p.stats[k]) - x);
+        if (d <= reach && (!best || d < best.d)) best = { p, d };
+      }
+      return best ? others.filter((p) => p.stats[k] === best.p.stats[k]) : [];
+    };
+    strip.addEventListener("pointermove", (e) => {
+      const at = near(e);
+      strip.style.cursor = at.length ? "pointer" : "";
+      if (!at.length) return t.hide();
+      t.show(e, `<b>${at.map((p) => p.name).join(", ")}</b><br>${label}: ${at[0].stats[k]}`);
+    });
+    strip.addEventListener("pointerleave", t.hide);
+    strip.addEventListener("click", (e) => {
+      const at = near(e);
+      if (!at.length) return;
+      t.hide();
+      onPeak(at[0].slug);
+    });
+    c.append(row);
+  }
+}
+
+function terrainCard(root, { peak, model, tip }) {
+  const c = card(
+    root,
+    "Where its steep terrain sits",
+    "Ground of 30° and steeper within 1.5 km of the summit, by aspect (across) and elevation (down, highest at the top). The model's days are weighted by this.",
+  );
+  const box = document.createElement("div");
+  box.className = "gridone";
+  c.append(box);
+  inkGrid(box, "Share of the steep terrain, percent", peak.stats.steep_cells_pct, (v) => (v >= 0.5 ? Math.round(v) : ""), (v) => `${v.toFixed(1)}% of this peak's steep terrain`, tipper(tip), model);
+}
+
+function carriedCard(root, { peak, model, tip }) {
+  const c = card(
+    root,
+    "Which slopes carry each problem",
+    "Each problem's days split over this peak's steep terrain: the model's days in a cell, times how much steep ground the peak has there. Numbers are percent of that problem's total on this peak.",
+    true,
+  );
+  const grid = document.createElement("div");
+  grid.className = "gridset";
+  c.append(grid);
+  const t = tipper(tip);
+  for (const [k, name] of Object.entries(PROBLEMS)) {
+    const part = peak.stats.steep_cells_pct.map((row, b) => row.map((pct, a) => pct * model.days[k][b][a]));
+    const sum = part.flat().reduce((x, y) => x + y, 0);
+    const pct = part.map((row) => row.map((v) => (sum ? (100 * v) / sum : 0)));
+    inkGrid(grid, `${name}, ${peak.stats[`model_days_${k}`]} days a winter`, pct, (v) => (v >= 0.5 ? Math.round(v) : ""), (v) => `${v.toFixed(1)}% of this peak's ${name.toLowerCase()} days`, t, model);
+  }
+}
+
+function peakFindings(root, ctx) {
+  const s = ctx.peak.stats;
   const intro = document.createElement("p");
-  intro.className = "prose";
-  intro.style.marginTop = "0";
-  intro.textContent =
-    "These come from 400 randomly generated winters run through the repo's snowpack model on a 38° slope. The weather is made up and the model runs snowy, so read the patterns more than the counts.";
+  intro.className = "prose findings-intro";
+  intro.textContent = `${s.pct_30_45}% of the ground near ${shortName(ctx.peak)}'s summit is 30-45°, and its most common aspect is ${s.dominant_aspect} (${Math.round(Math.max(...s.aspect_share_of_30_45_pct))}%). The first chart shows three single winters; the rest weight the model's 400 winters by where the steep ground really is. The weather is made up and the model runs snowy, so read the patterns more than the counts.`;
+  const charts = document.createElement("div");
+  charts.className = "charts";
+  root.append(intro, charts);
+  dayBlocks(charts, ctx);
+  rankCard(charts, ctx);
+  terrainCard(charts, ctx);
+  carriedCard(charts, ctx);
+}
+
+function rangeFindings(root, { model, meta, tip, onPeak, peak }) {
+  const intro = document.createElement("p");
+  intro.className = "prose findings-intro";
+  intro.textContent = `These come from 400 randomly generated winters run through the repo's snowpack model on a 38° slope. The weather is made up and the model runs snowy, so read the patterns more than the counts.${peak ? "" : " Open a peak to see its own findings."}`;
   root.append(intro);
   const charts = document.createElement("div");
   charts.className = "charts";
@@ -322,4 +500,44 @@ export function renderFindings(root, model, meta, tip, onPeak) {
   heatmaps(charts, model, tip);
   freezeCard(charts, model, tip);
   peakTable(charts, meta, onPeak);
+}
+
+export function renderFindings(root, ctx) {
+  root.innerHTML = "";
+  if (!ctx.peak) return rangeFindings(root, ctx);
+  const tabs = document.createElement("div");
+  tabs.className = "ftabs";
+  tabs.setAttribute("role", "tablist");
+  tabs.setAttribute("aria-label", "Findings for");
+  const panes = [peakFindings, rangeFindings].map((draw, i) => {
+    const pane = document.createElement("div");
+    pane.id = `findings-pane-${i}`;
+    pane.setAttribute("role", "tabpanel");
+    pane.setAttribute("aria-labelledby", `findings-tab-${i}`);
+    draw(pane, ctx);
+    return pane;
+  });
+  const select = (k, focus) => {
+    [...tabs.children].forEach((b, i) => {
+      b.setAttribute("aria-selected", i === k);
+      b.tabIndex = i === k ? 0 : -1;
+      panes[i].hidden = i !== k;
+    });
+    if (focus) tabs.children[k].focus();
+  };
+  [shortName(ctx.peak), "All three ranges"].forEach((label, i) => {
+    const b = document.createElement("button");
+    b.type = "button";
+    b.id = `findings-tab-${i}`;
+    b.setAttribute("role", "tab");
+    b.setAttribute("aria-controls", panes[i].id);
+    b.textContent = label;
+    b.addEventListener("click", () => select(i));
+    tabs.append(b);
+  });
+  tabs.addEventListener("keydown", (e) => {
+    if (e.key === "ArrowRight" || e.key === "ArrowLeft") select(tabs.children[0].getAttribute("aria-selected") === "true" ? 1 : 0, true);
+  });
+  root.append(tabs, ...panes);
+  select(0);
 }
