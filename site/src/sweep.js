@@ -131,7 +131,7 @@ const KINDS = {
       const reach = f.down ** 1.5 * (f.h + 2 * BILLOW) * 2;
       const tongue = (fan, x) => reach * fan.pace * (1 - 0.45 * ((x - fan.x * f.w) / (f.w * 0.22)) ** 2);
       const edge = (x) => Math.max(...f.fans.map((fan) => tongue(fan, x))) - BILLOW + 10 * Math.sin(x * 0.07 + f.ms * 0.006);
-      rolls(ctx, f, body(ctx, f.w, f.tail, edge, WET), INK);
+      rolls(ctx, f, body(ctx, f.w, f.tail, edge, WET), SHADE);
       thrown(ctx, f, edge, WET, 2.4);
     },
   },
