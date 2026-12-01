@@ -1252,19 +1252,20 @@ function retraceSoon() {
   }, 400);
 }
 
-// Bring lines into view, each a list of [lat, lon]. A peak sheet or close-up that holds all
-// of them is left as it is; otherwise the three-ranges map goes to them
-function fitLines(lines) {
+// Bring lines into view, each a list of [lat, lon], on the three-ranges map. With `stay`, a
+// peak sheet or close-up that holds all of them is left as it is
+function fitLines(lines, stay) {
   const pts = lines.flat();
-  if (current && current.kind !== "region" && pts.every(([lat, lon]) => groundFor(lat, lon))) return;
+  if (stay && current && current.kind !== "region" && pts.every(([lat, lon]) => groundFor(lat, lon))) return;
   const lats = pts.map((p) => p[0]);
   const lons = pts.map((p) => p[1]);
   const lat = (Math.min(...lats) + Math.max(...lats)) / 2;
   const lon = (Math.min(...lons) + Math.max(...lons)) / 2;
   const across = metresBetween([lat, Math.min(...lons)], [lat, Math.max(...lons)]);
   const up = metresBetween([Math.min(...lats), lon], [Math.max(...lats), lon]);
-  // with room to spare, since the cards cover the map's left side
-  lookAt([lat, lon, THREE.MathUtils.clamp(fitDistance(across * 1.7, up * 1.5), 1500, 150000), 0, 20]);
+  // with room to spare and a little to the west, since the cards cover the map's left side
+  const aside = matchMedia("(min-width: 861px)").matches ? (Math.max(...lons) - Math.min(...lons)) * 0.4 : 0;
+  lookAt([lat, lon - aside, THREE.MathUtils.clamp(fitDistance(across * 2, up * 1.5), 1500, 150000), 0, 20]);
 }
 
 async function showPlace(place, cam) {

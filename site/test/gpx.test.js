@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readGpx, thinTrack } from "../src/gpx.js";
+import { keepRuns, readGpx, thinTrack } from "../src/gpx.js";
 
 const gpx = (body) => `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="test" xmlns="http://www.topografix.com/GPX/1/1">${body}</gpx>`;
 
@@ -52,6 +52,27 @@ test("leaves out points that are not on the globe and segments left with fewer t
     <trkseg><trkpt lat="34.4" lon="-117.4"/></trkseg>
   </trk>`));
   assert.deepEqual(lines, [[[34.1, -117.1], [34.3, -117.3]]]);
+});
+
+test("leaves out a point with an empty attribute, and the 0, 0 a receiver logs before its first fix", () => {
+  const { lines } = readGpx(gpx(`<trk><trkseg>
+    <trkpt lat="0" lon="0"/><trkpt lat="" lon="-117.1"/><trkpt lat="0.0" lon="0.0"/>
+    <trkpt lat="34.1" lon="-117.1"/><trkpt lat="34.2" lon="-117.2"/>
+  </trkseg></trk>`));
+  assert.deepEqual(lines, [[[34.1, -117.1], [34.2, -117.2]]]);
+});
+
+test("a numbered entity in the name is read too", () => {
+  assert.equal(readGpx(gpx(`<trk><name>Devil&#39;s Backbone</name><trkseg><trkpt lat="34.1" lon="-117.1"/><trkpt lat="34.2" lon="-117.2"/></trkseg></trk>`)).name, "Devil's Backbone");
+});
+
+test("keepRuns splits a line where it leaves, and drops what is left of fewer than two points", () => {
+  const north = ([lat]) => lat >= 34;
+  const line = [[34.1, 0], [34.2, 0], [33.9, 0], [34.3, 0], [33.8, 0], [34.4, 0], [34.5, 0], [34.6, 0]];
+  assert.deepEqual(keepRuns([line, [[33, 0], [33.1, 0]]], north), [
+    [[34.1, 0], [34.2, 0]],
+    [[34.4, 0], [34.5, 0], [34.6, 0]],
+  ]);
 });
 
 test("a point inside a comment is not read", () => {
