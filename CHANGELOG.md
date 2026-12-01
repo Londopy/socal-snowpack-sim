@@ -63,6 +63,7 @@ what appears on its GitHub release page.
   account says and a link to it.
 - Going between two peaks more than about 10 km apart, a drawn hazard sweeps over the map while it changes: a storm
   slab, wind slab, wet loose slide, persistent slab, cornice fall, rockfall or sun glare, picked at random and named.
+  After ten in one visit it stops until the page is reloaded.
 
 ### Changed
 
