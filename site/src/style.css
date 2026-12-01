@@ -205,6 +205,11 @@ h2, legend {
 }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 #map:active { cursor: grabbing; }
+/* the map takes the arrow keys only when it was reached by keyboard, which main.js marks.
+   The ring is drawn inside the frame, which clips anything outside it */
+#map:focus-visible { outline: none; }
+#map.keys { outline: 2px solid var(--red); outline-offset: -4px; }
+.map-keys { position: absolute; left: 50%; bottom: 46px; translate: -50% 0; margin: 0; padding: 3px 9px; background: var(--paper); border: 1px solid var(--rule); font-size: 12.5px; white-space: nowrap; }
 
 .markers { position: absolute; inset: 0; pointer-events: none; }
 .marker {
@@ -742,6 +747,7 @@ table.peaks tbody tr:hover { background: var(--red-soft); }
   .scale { bottom: 80px; }
   .slide-ctl { bottom: 116px; }
   .exag { bottom: 80px; }
+  .map-keys { bottom: 112px; max-width: calc(100% - 24px); white-space: normal; }
   /* the phone overview looks east, so the ranges' far end is the top-right corner;
      keep that corner for peak names and set the sheet note beside the north arrow */
   .sheet-note { top: 22px; right: auto; left: 62px; }

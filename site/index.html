@@ -52,7 +52,7 @@
       </nav>
 
       <main class="frame" id="frame">
-        <canvas id="map" aria-label="3D terrain"></canvas>
+        <canvas id="map" tabindex="0" role="application" aria-label="3D terrain map. Arrow keys move it, Shift with an arrow turns or tilts it, plus and minus zoom."></canvas>
         <div class="markers" id="markers"></div>
         <div class="mapctl" id="mapctl">
           <button type="button" class="compass" id="view-north" aria-label="Turn the map north up" title="North up">
@@ -65,6 +65,7 @@
         <div class="scale" id="scale" aria-hidden="true"><div class="bar"></div><span id="scale-label"></span></div>
         <p class="sheet-note" id="sheet-note">34 peaks &middot; 3 ranges</p>
         <p class="coords" id="coords" hidden aria-hidden="true"></p>
+        <p class="map-keys" id="map-keys" hidden aria-hidden="true">Arrow keys move the map. Shift with an arrow turns or tilts it. + and - zoom.</p>
         <p class="status" id="status" role="status" aria-live="polite"></p>
         <div class="slide-ctl" id="slide-ctl" hidden><button type="button" id="slide-play">Play</button></div>
         <div class="clock" id="clock">
@@ -106,7 +107,7 @@
             <p class="sun-key" id="sun-key" hidden><span>0 h</span><i aria-hidden="true"></i><span>14 h of sun, clear sky</span></p>
             <div class="lines">
               <label class="toggle" title="Highways, mountain roads and 4WD roads from the USGS National Map"><input type="checkbox" id="roads" /> Roads <i class="k-road" aria-hidden="true"></i></label>
-              <label class="toggle" title="Trails from the USGS National Map"><input type="checkbox" id="trails" /> Trails <i class="k-trail" aria-hidden="true"></i></label>
+              <label class="toggle" title="Trails from the USGS National Map. Point at one to see its name"><input type="checkbox" id="trails" /> Trails <i class="k-trail" aria-hidden="true"></i></label>
               <label class="toggle" title="Ski runs and lifts from OpenStreetMap"><input type="checkbox" id="ski" /> Ski runs</label>
               <label class="toggle" title="Summits the USGS has a name for, with their heights in feet, beside the 34 the model covers"><input type="checkbox" id="summits" /> Named peaks</label>
               <label class="toggle wide" title="Trailheads, parking by trailheads, named campsites and picnic sites, huts and ranger stations, from OpenStreetMap"><input type="checkbox" id="places" /> Trailheads, parking, camps</label>

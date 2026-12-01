@@ -877,7 +877,7 @@ function updateMarkers() {
   const triangles = boxes.length;
   // the map furniture in the frame counts as taken ground too
   const frame = $("frame").getBoundingClientRect();
-  for (const id of ["scale", "exag", "sheet-note", "mapctl", "clock", "coords"]) {
+  for (const id of ["scale", "exag", "sheet-note", "mapctl", "clock", "coords", "map-keys"]) {
     const r = $(id).getBoundingClientRect();
     if (r.width) boxes.push({ x0: r.left - frame.left, x1: r.right - frame.left, y0: r.top - frame.top, y1: r.bottom - frame.top });
   }
@@ -978,10 +978,10 @@ function lookingDown() {
   return scene.controls.getPolarAngle() < THREE.MathUtils.degToRad(12);
 }
 
-// the buttons move the camera the way a drag would, so on the ranges map they count as roaming
-function swing(to) {
+// the buttons and keys move the camera the way a drag would, so on the ranges map they count as roaming
+function swing(to, duration) {
   roamed = current?.kind === "region";
-  scene.swing(to);
+  scene.swing(to, duration);
 }
 
 function buildViewButtons() {
@@ -991,6 +991,57 @@ function buildViewButtons() {
   $("view-tilt").addEventListener("click", () => swing({ polar: lookingDown() ? TILT_3D : 0.001 }));
   $("view-in").addEventListener("click", () => zoom(0.6));
   $("view-out").addEventListener("click", () => zoom(1 / 0.6));
+}
+
+const KEY_MS = 200;
+const ARROWS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
+// where the last key press is taking the camera, and the move that is taking it there
+let keyGoal = null;
+let keyMove = null;
+
+// One key press on the map: an arrow moves it a tenth of the way across the view, Shift with
+// an arrow turns or tilts it, + and - zoom. A press adds to the one still under way, so quick
+// taps all count, and a held key goes in quarter steps. False for a key that is not the map's
+function mapKey(e) {
+  const c = scene.controls;
+  const arrow = ARROWS[e.key];
+  const zoom = { "+": 0.7, "=": 0.7, "-": 1 / 0.7, _: 1 / 0.7 }[e.key];
+  if (!arrow && !zoom) return false;
+  const k = e.repeat ? 0.25 : 1;
+  const under = scene.tween && scene.tween === keyMove;
+  const goal = under ? keyGoal : { at: c.target.clone(), azimuth: c.getAzimuthalAngle(), polar: c.getPolarAngle(), distance: c.getDistance() };
+  if (zoom) goal.distance = THREE.MathUtils.clamp(goal.distance * zoom ** k, c.minDistance, c.maxDistance);
+  else if (e.shiftKey) {
+    goal.azimuth -= arrow[0] * k * THREE.MathUtils.degToRad(15);
+    goal.polar = THREE.MathUtils.clamp(goal.polar + arrow[1] * k * THREE.MathUtils.degToRad(10), 0.001, c.maxPolarAngle);
+  } else {
+    const step = goal.distance * 0.1 * k;
+    goal.at.x = THREE.MathUtils.clamp(goal.at.x + (arrow[0] * Math.cos(goal.azimuth) - arrow[1] * Math.sin(goal.azimuth)) * step, -current.width / 2, current.width / 2);
+    goal.at.z = THREE.MathUtils.clamp(goal.at.z - (arrow[0] * Math.sin(goal.azimuth) + arrow[1] * Math.cos(goal.azimuth)) * step, -current.depth / 2, current.depth / 2);
+  }
+  swing({ azimuth: goal.azimuth, polar: goal.polar, distance: goal.distance, move: goal.at.clone().sub(c.target) }, KEY_MS);
+  keyGoal = goal;
+  keyMove = scene.tween;
+  return true;
+}
+
+// The keys are the map's only while it was reached with the keyboard. After a click on it the
+// arrows go on stepping the day, as they do everywhere else
+function buildMapKeys() {
+  const map = scene.canvas;
+  const hold = (on) => {
+    map.classList.toggle("keys", on);
+    $("map-keys").hidden = !on;
+  };
+  map.addEventListener("focus", () => hold(map.matches(":focus-visible")));
+  map.addEventListener("blur", () => hold(false));
+  map.addEventListener("pointerdown", () => hold(false));
+  map.addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || !current || !map.classList.contains("keys") || !mapKey(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
 }
 
 // the tilt button names the view it switches to
@@ -1107,9 +1158,32 @@ function groundUnder(clientX, clientY) {
   return null;
 }
 
+// the name of the trail under the mouse, while trails are drawn and nothing is being dragged
+let trailTipUp = false;
+function trailTip(e, hit) {
+  const lines = OVERLAYS.lines.lines;
+  let name = null;
+  if (hit && lines && state.trails && !e.buttons && e.target === scene.canvas) {
+    const [lat, lon] = current.latLon(hit.x, hit.z);
+    const away = scene.camera.position.distanceTo(new THREE.Vector3(hit.x, hit.h * scene.uniforms.uExag.value, hit.z));
+    // seven pixels of ground at that distance, in the metres of the mercator map the lines are kept in
+    const pixel = (2 * away * Math.tan(THREE.MathUtils.degToRad(scene.camera.fov / 2))) / scene.canvas.clientHeight;
+    name = lines.nameNear(...merc(lat, lon), (7 * pixel) / Math.cos(THREE.MathUtils.degToRad(lat)));
+  }
+  const tip = $("tip");
+  if (name) {
+    tip.textContent = name;
+    tip.style.left = `${Math.min(e.clientX + 14, innerWidth - 290)}px`;
+    tip.style.top = `${e.clientY + 14}px`;
+  }
+  if (name || trailTipUp) tip.hidden = !name;
+  trailTipUp = Boolean(name);
+}
+
 // latitude, longitude and height under the mouse, written the way other map tools take them
 function showCoords(e) {
   const hit = e.pointerType === "mouse" && current ? groundUnder(e.clientX, e.clientY) : null;
+  trailTip(e, hit);
   $("coords").hidden = !hit;
   if (!hit) return;
   const [lat, lon] = current.latLon(hit.x, hit.z);
@@ -1862,7 +1936,10 @@ async function boot() {
     { passive: false },
   );
   $("frame").addEventListener("pointermove", showCoords);
-  $("frame").addEventListener("pointerleave", () => ($("coords").hidden = true));
+  $("frame").addEventListener("pointerleave", (e) => {
+    $("coords").hidden = true;
+    trailTip(e, null);
+  });
   // once the camera has come to rest, so the link is not rewritten on every frame of a drag
   let rest = null;
   scene.controls.addEventListener("change", () => {
@@ -1871,6 +1948,7 @@ async function boot() {
     rest = setTimeout(writeHash, 400);
   });
   buildViewButtons();
+  buildMapKeys();
   buildClosure();
   scene.onFrame(() => {
     tick();
