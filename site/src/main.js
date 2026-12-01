@@ -9,7 +9,7 @@ import { Scene } from "./scene.js";
 import { loadHeights, loadImage, heightAt } from "./terrain.js";
 import { stitch } from "./imagery.js";
 import { Tiles } from "./tiles.js";
-import { Lines } from "./lines.js";
+import { Lines, MAP_LINES, SKI_LINES } from "./lines.js";
 import { Winter, PROBLEMS, dayDate } from "./winter.js";
 import { Roses } from "./roses.js";
 import { Strip, weatherLine } from "./strip.js";
@@ -50,7 +50,7 @@ const OVERPRINTS = [
   { key: "freeze", name: "Freeze-thaw", sw: "repeating-linear-gradient(45deg, var(--ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, var(--ink) 0 1px, transparent 1px 4px)" },
 ];
 
-const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, cam: null, winter: "typical", day: null };
+const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, ski: false, cam: null, winter: "typical", day: null };
 let meta;
 let winters;
 let model;
@@ -68,6 +68,10 @@ function merc(lat, lon) {
   return [R * THREE.MathUtils.degToRad(lon), R * Math.log(Math.tan(Math.PI / 4 + THREE.MathUtils.degToRad(lat) / 2))];
 }
 
+function unmerc(mx, my) {
+  return [THREE.MathUtils.radToDeg(2 * Math.atan(Math.exp(my / R)) - Math.PI / 2), THREE.MathUtils.radToDeg(mx / R)];
+}
+
 function readHash() {
   const h = new URLSearchParams(location.hash.slice(1));
   if (h.has("p") && meta.peaks.some((p) => p.slug === h.get("p"))) state.peak = h.get("p");
@@ -77,6 +81,7 @@ function readHash() {
   state.roads = h.get("r") === "1";
   state.trails = h.get("t") === "1";
   state.routes = h.get("x") === "1";
+  state.ski = h.get("k") === "1";
   const cam = (h.get("c") || "").split("_");
   if (cam.length === 5 && cam.every((v) => v !== "" && Number.isFinite(Number(v)))) state.cam = cam.map(Number);
   if (["bowl", "flow"].includes(h.get("v"))) state.view = h.get("v");
@@ -98,6 +103,7 @@ function writeHash() {
     if (state.roads) h.set("r", "1");
     if (state.trails) h.set("t", "1");
     if (state.routes) h.set("x", "1");
+    if (state.ski) h.set("k", "1");
     if (state.view) h.set("v", state.view);
     if (roamed && current?.kind === "region") h.set("c", camString());
     h.set("w", state.winter);
@@ -189,7 +195,7 @@ function buildControls() {
     scene.setSnow(state.snow);
     writeHash();
   });
-  for (const key of ["roads", "trails", "routes"]) {
+  for (const key of ["roads", "trails", "routes", "ski"]) {
     $(key).addEventListener("change", (e) => {
       state[key] = e.target.checked;
       setLines();
@@ -233,6 +239,8 @@ function syncControls() {
   $("routes").checked = state.routes;
   $("routes-toggle").hidden = state.peak !== "baldy";
   $("route-note").hidden = !routesOn();
+  $("ski").checked = state.ski;
+  $("ski-key").hidden = !state.ski;
   for (const b of document.querySelectorAll("#winters button")) b.setAttribute("aria-checked", b.dataset.key === state.winter);
   for (const b of document.querySelectorAll(".index li button")) b.setAttribute("aria-current", b.dataset.slug === state.peak);
   $("region-link").setAttribute("aria-current", !state.peak);
@@ -277,20 +285,23 @@ function dropTextures(place) {
   }
 }
 
-let lines = null;
-let linesData = null;
+// the two canvases of lines the map can drape: roads, trails and routes in one, ski runs in the other
+const OVERLAYS = {
+  lines: { files: ["lines.json", "routes.json"], style: MAP_LINES, what: "the trails, roads and routes" },
+  ski: { files: ["ski.json"], style: SKI_LINES, what: "the ski runs" },
+};
 
-function drapeLines() {
+function drape(name) {
   const place = current;
-  const key = `${place.id}:lines`;
+  const key = `${place.id}:${name}`;
   if (!texCache.has(key)) {
     const w = place.kind === "region" ? 4096 : 2048;
     const h = Math.round((w * (place.bbox[3] - place.bbox[1])) / (place.bbox[2] - place.bbox[0]));
-    const canvas = lines.draw(place.bbox, w, h);
+    const canvas = OVERLAYS[name].lines.draw(place.bbox, w, h);
     texCache.set(key, canvas && scene.finishTexture(new THREE.CanvasTexture(canvas), THREE.NoColorSpace));
   }
-  scene.setLines(texCache.get(key));
-  tiles?.setLines(lines);
+  scene.setOverlay(name, texCache.get(key));
+  tiles?.setOverlay(name, OVERLAYS[name].lines);
 }
 
 // the routes all start from Mt. Baldy's closure, so they only show on its own sheet and close-ups
@@ -298,21 +309,27 @@ function routesOn() {
   return state.routes && state.peak === "baldy";
 }
 
-// the line files are only fetched the first time one of the switches is turned on
+// an overlay's files are only fetched the first time one of its switches is turned on
 async function setLines() {
   scene.showLines(state.roads, state.trails, routesOn());
+  scene.showSki(state.ski);
   writeHash();
   syncControls();
-  if (!state.roads && !state.trails && !routesOn()) return;
   const place = current;
-  try {
-    lines ||= new Lines(await (linesData ||= Promise.all([getJSON("lines.json"), getJSON("routes.json")])));
-  } catch (err) {
-    linesData = null;
-    status(`Couldn't load the trails, roads and routes (${err.message}).`, true);
-    return;
+  const wanted = { lines: state.roads || state.trails || routesOn(), ski: state.ski };
+  for (const [name, o] of Object.entries(OVERLAYS)) {
+    if (!wanted[name]) continue;
+    try {
+      // awaited first, so two calls that overlap end up sharing one set of lines
+      const sets = await (o.data ||= Promise.all(o.files.map((f) => getJSON(f))));
+      o.lines ||= new Lines(sets, o.style);
+    } catch (err) {
+      o.data = null;
+      status(`Couldn't load ${o.what} (${err.message}).`, true);
+      continue;
+    }
+    if (place === current) drape(name);
   }
-  if (place === current) drapeLines();
 }
 
 const LAYER_SOURCE = { imagery: "USGS satellite imagery", topo: "the USGS topo map", lidar: "the 3DEP lidar hillshade" };
@@ -510,10 +527,7 @@ function regionPlace(dem) {
   const cx = (r.bbox[0] + r.bbox[2]) / 2;
   const cy = (r.bbox[1] + r.bbox[3]) / 2;
   return {
-    latLon(x, z) {
-      const lat = 2 * Math.atan(Math.exp((cy - z / k) / R)) - Math.PI / 2;
-      return [THREE.MathUtils.radToDeg(lat), THREE.MathUtils.radToDeg((x / k + cx) / R)];
-    },
+    latLon: (x, z) => unmerc(x / k + cx, cy - z / k),
     kind: "region",
     id: "region",
     bbox: r.bbox,
@@ -536,6 +550,7 @@ function peakPlace(p, dem) {
   const cx = (b[0] + b[2]) / 2;
   const cy = (b[1] + b[3]) / 2;
   return {
+    latLon: (x, z) => unmerc(x / k + cx, cy - z / k),
     kind: "peak",
     id: p.slug,
     lidarUrl: `${BASE}data/lidar/${p.slug}.jpg`,
@@ -630,7 +645,7 @@ function updateMarkers() {
   const boxes = shown.map((m) => ({ x0: m.s.x - 6, x1: m.s.x + 6, y0: m.s.y - 10, y1: m.s.y }));
   // the map furniture in the frame counts as taken ground too
   const frame = $("frame").getBoundingClientRect();
-  for (const id of ["scale", "exag", "sheet-note", "mapctl", "clock"]) {
+  for (const id of ["scale", "exag", "sheet-note", "mapctl", "clock", "coords"]) {
     const r = $(id).getBoundingClientRect();
     if (r.width) boxes.push({ x0: r.left - frame.left, x1: r.right - frame.left, y0: r.top - frame.top, y1: r.bottom - frame.top });
   }
@@ -802,6 +817,49 @@ function roam() {
   tiles.update();
 }
 
+// Where the ground is under a point on screen. three's own ray test would use the meshes as
+// stored, before the shader stretches their heights, so this walks along the ray instead,
+// in finer steps near the camera, and then closes in on the crossing
+function groundUnder(clientX, clientY) {
+  const rect = scene.canvas.getBoundingClientRect();
+  const at = new THREE.Vector2(((clientX - rect.left) / rect.width) * 2 - 1, 1 - ((clientY - rect.top) / rect.height) * 2);
+  const caster = new THREE.Raycaster();
+  caster.setFromCamera(at, scene.camera);
+  const { origin: o, direction: d } = caster.ray;
+  const exag = scene.uniforms.uExag.value;
+  const reach = scene.camera.position.distanceTo(scene.controls.target) * 6;
+  const above = (t) => o.y + d.y * t - groundAt(o.x + d.x * t, o.z + d.z * t) * exag;
+  let before = 0;
+  for (let i = 1; i <= 160; i++) {
+    const t = reach * (i / 160) ** 2;
+    if (above(t) < 0) {
+      let lo = before;
+      let hi = t;
+      for (let k = 0; k < 16; k++) {
+        const mid = (lo + hi) / 2;
+        if (above(mid) < 0) hi = mid;
+        else lo = mid;
+      }
+      const x = o.x + d.x * hi;
+      const z = o.z + d.z * hi;
+      // off the edge the heights just repeat the sheet's rim, which is not ground
+      if (Math.abs(x) > current.width / 2 || Math.abs(z) > current.depth / 2) return null;
+      return { x, z, h: groundAt(x, z) };
+    }
+    before = t;
+  }
+  return null;
+}
+
+// latitude, longitude and height under the mouse, written the way other map tools take them
+function showCoords(e) {
+  const hit = e.pointerType === "mouse" && current ? groundUnder(e.clientX, e.clientY) : null;
+  $("coords").hidden = !hit;
+  if (!hit) return;
+  const [lat, lon] = current.latLon(hit.x, hit.z);
+  $("coords").textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)} · ${Math.round(hit.h * FT).toLocaleString()} ft`;
+}
+
 // summit markers sit on whatever ground is drawn, which rises a little as sharper tiles load
 function liftMarkers() {
   for (const m of markers.values()) m.at.y = groundAt(m.at.x, m.at.z);
@@ -827,7 +885,8 @@ async function showPlace(place, cam) {
   }
   placeMarkers();
   showExag(place.exag);
-  scene.setLines(null);
+  scene.setOverlay("lines", null);
+  scene.setOverlay("ski", null);
   setLines();
   scene.setLidar(null);
   scene.setTexture(null);
@@ -1015,6 +1074,7 @@ function detailPlace(id, b, width, depth, dem, lidarUrl) {
   const cx = (b[0] + b[2]) / 2;
   const cy = (b[1] + b[3]) / 2;
   return {
+    latLon: (x, z) => unmerc(x / kx + cx, cy - z / ky),
     kind: "detail",
     id,
     lidarUrl,
@@ -1527,6 +1587,8 @@ async function boot() {
     },
     { passive: false },
   );
+  $("frame").addEventListener("pointermove", showCoords);
+  $("frame").addEventListener("pointerleave", () => ($("coords").hidden = true));
   // once the camera has come to rest, so the link is not rewritten on every frame of a drag
   let rest = null;
   scene.controls.addEventListener("change", () => {
