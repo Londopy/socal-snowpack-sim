@@ -80,3 +80,10 @@ test("thinning widens the spacing until the track fits the limit", () => {
   assert.ok(thin.length > 200, `${thin.length} points kept`);
   assert.deepEqual(thin.at(-1), line.at(-1));
 });
+
+test("thinning stops at each line's two ends when even those are over the limit", () => {
+  const lines = Array.from({ length: 30 }, (_, i) => [[34 + i * 0.01, -117], [34 + i * 0.01, -117.001], [34 + i * 0.01, -117.002]]);
+  const thin = thinTrack(lines, 5, 40);
+  assert.equal(thin.length, 30);
+  assert.ok(thin.every((l) => l.length === 2));
+});
