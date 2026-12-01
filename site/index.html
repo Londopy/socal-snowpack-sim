@@ -15,7 +15,7 @@
     <div class="sheet" id="sheet">
       <header class="title">
         <h1 id="sheet-title">SoCal Snowpack Sim</h1>
-        <p class="sub" id="sheet-sub">34 ski-touring peaks in the San Gabriel, San Bernardino and San Jacinto Mountains. Real terrain, simulated winters. Pick a peak to fly in.</p>
+        <p class="sub" id="sheet-sub">34 ski-touring peaks in the San Gabriel, San Bernardino and San Jacinto Mountains. Real terrain, simulated winters. Pick a peak to fly in, or zoom in anywhere.</p>
         <nav class="tools" aria-label="Site">
           <button type="button" id="open-tour">Tour</button>
           <button type="button" id="open-findings">Findings</button>
@@ -66,6 +66,10 @@
           <fieldset>
             <legend>Map</legend>
             <div class="layers" id="layers"></div>
+            <div class="lines">
+              <label class="toggle" title="Highways, mountain roads and 4WD roads from the USGS National Map"><input type="checkbox" id="roads" /> Roads <i class="k-road" aria-hidden="true"></i></label>
+              <label class="toggle" title="Trails from the USGS National Map"><input type="checkbox" id="trails" /> Trails <i class="k-trail" aria-hidden="true"></i></label>
+            </div>
           </fieldset>
           <fieldset>
             <legend>Overprint, slopes 30&deg; and steeper</legend>

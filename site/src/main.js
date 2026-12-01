@@ -8,6 +8,8 @@ import * as THREE from "three";
 import { Scene } from "./scene.js";
 import { loadHeights, loadImage, heightAt } from "./terrain.js";
 import { stitch } from "./imagery.js";
+import { Tiles } from "./tiles.js";
+import { Lines } from "./lines.js";
 import { Winter, PROBLEMS, dayDate } from "./winter.js";
 import { Roses } from "./roses.js";
 import { Strip, weatherLine } from "./strip.js";
@@ -48,7 +50,7 @@ const OVERPRINTS = [
   { key: "freeze", name: "Freeze-thaw", sw: "repeating-linear-gradient(45deg, var(--ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, var(--ink) 0 1px, transparent 1px 4px)" },
 ];
 
-const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, winter: "typical", day: null };
+const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, cam: null, winter: "typical", day: null };
 let meta;
 let winters;
 let model;
@@ -72,6 +74,10 @@ function readHash() {
   if (LAYERS.some((l) => l.key === h.get("l"))) state.layer = h.get("l");
   if (OVERPRINTS.some((o) => o.key === h.get("o"))) state.over = h.get("o");
   if (h.has("s")) state.snow = h.get("s") !== "0";
+  state.roads = h.get("r") === "1";
+  state.trails = h.get("t") === "1";
+  const cam = (h.get("c") || "").split("_");
+  if (cam.length === 5 && cam.every((v) => v !== "" && Number.isFinite(Number(v)))) state.cam = cam.map(Number);
   if (["bowl", "flow"].includes(h.get("v"))) state.view = h.get("v");
   if (Object.hasOwn(winters, h.get("w") ?? "")) state.winter = h.get("w");
   const d = parseInt(h.get("d"), 10);
@@ -88,7 +94,10 @@ function writeHash() {
     h.set("l", state.layer);
     h.set("o", state.over);
     if (!state.snow) h.set("s", "0");
+    if (state.roads) h.set("r", "1");
+    if (state.trails) h.set("t", "1");
     if (state.view) h.set("v", state.view);
+    if (roamed && current?.kind === "region") h.set("c", camString());
     h.set("w", state.winter);
     h.set("d", state.day);
     history.replaceState(null, "", `#${h}`);
@@ -178,6 +187,12 @@ function buildControls() {
     scene.setSnow(state.snow);
     writeHash();
   });
+  for (const key of ["roads", "trails"]) {
+    $(key).addEventListener("change", (e) => {
+      state[key] = e.target.checked;
+      setLines();
+    });
+  }
   const wb = $("winters");
   for (const w of Object.values(winters)) {
     const b = document.createElement("button");
@@ -211,25 +226,19 @@ function syncControls() {
   }
   for (const i of document.querySelectorAll('input[name="over"]')) i.checked = i.value === state.over;
   $("snow").checked = state.snow;
+  $("roads").checked = state.roads;
+  $("trails").checked = state.trails;
   for (const b of document.querySelectorAll("#winters button")) b.setAttribute("aria-checked", b.dataset.key === state.winter);
   for (const b of document.querySelectorAll(".index li button")) b.setAttribute("aria-current", b.dataset.slug === state.peak);
   $("region-link").setAttribute("aria-current", !state.peak);
 }
 
 
-function finishTexture(tex, colorSpace) {
-  tex.colorSpace = colorSpace;
-  tex.flipY = false;
-  tex.anisotropy = scene.renderer.capabilities.getMaxAnisotropy();
-  tex.needsUpdate = true;
-  return tex;
-}
-
 async function lidarTexture(place, signal) {
   const key = `${place.id}:lidar`;
   if (!texCache.has(key)) {
     const img = await loadImage(place.lidarUrl, signal);
-    texCache.set(key, finishTexture(new THREE.Texture(img), THREE.NoColorSpace));
+    texCache.set(key, scene.finishTexture(new THREE.Texture(img), THREE.NoColorSpace));
   }
   return texCache.get(key);
 }
@@ -248,7 +257,7 @@ async function texture(kind) {
   const zoom = place.id === "runout" ? 15 : { region: 11, peak: 15, detail: 16 }[place.kind];
   const res = await stitch(kind, bbox, zoom, w, h, abort.signal);
   if (res.missing) status(`${res.missing} of ${res.total} USGS map tiles didn't load, so parts of this layer are blank.`, true);
-  const tex = finishTexture(new THREE.CanvasTexture(res.canvas), THREE.SRGBColorSpace);
+  const tex = scene.finishTexture(new THREE.CanvasTexture(res.canvas), THREE.SRGBColorSpace);
   texCache.set(key, tex);
   return tex;
 }
@@ -258,9 +267,44 @@ function dropTextures(place) {
   if (!place || place.kind === "region") return;
   for (const [key, tex] of texCache) {
     if (!key.startsWith(`${place.id}:`)) continue;
-    tex.dispose();
+    tex?.dispose();
     texCache.delete(key);
   }
+}
+
+// line widths are in canvas pixels, so sheets shown much smaller than their canvas get bolder lines
+const LINE_SCALE = { region: 2.2, peak: 2.5, detail: 2.5 };
+let lines = null;
+let linesData = null;
+
+function drapeLines() {
+  const place = current;
+  const key = `${place.id}:lines`;
+  if (!texCache.has(key)) {
+    const w = place.kind === "region" ? 4096 : 2048;
+    const h = Math.round((w * (place.bbox[3] - place.bbox[1])) / (place.bbox[2] - place.bbox[0]));
+    const canvas = lines.draw(place.bbox, w, h, LINE_SCALE[place.kind]);
+    texCache.set(key, canvas && scene.finishTexture(new THREE.CanvasTexture(canvas), THREE.NoColorSpace));
+  }
+  scene.setLines(texCache.get(key));
+  tiles?.setLines(lines);
+}
+
+// the lines file is only fetched the first time either switch is turned on
+async function setLines() {
+  scene.showLines(state.roads, state.trails);
+  writeHash();
+  syncControls();
+  if (!state.roads && !state.trails) return;
+  const place = current;
+  try {
+    lines ||= new Lines(await (linesData ||= getJSON("lines.json")));
+  } catch (err) {
+    linesData = null;
+    status(`Couldn't load the trails and roads (${err.message}).`, true);
+    return;
+  }
+  if (place === current) drapeLines();
 }
 
 const LAYER_SOURCE = { imagery: "USGS satellite imagery", topo: "the USGS topo map", lidar: "the 3DEP lidar hillshade" };
@@ -268,6 +312,7 @@ const LAYER_SOURCE = { imagery: "USGS satellite imagery", topo: "the USGS topo m
 async function setLayer(key) {
   state.layer = key;
   scene.setLayer(key);
+  tiles?.setLayer(key === "imagery" || key === "topo" ? key : null);
   writeHash();
   syncControls();
   if (!LAYER_SOURCE[key]) {
@@ -430,12 +475,38 @@ function peakBy(slug) {
   return meta.peaks.find((p) => p.slug === slug);
 }
 
+// where the camera is over the region sheet, for the link: the point it turns about as
+// latitude and longitude, then its distance in metres, compass heading and tilt from overhead
+function camString() {
+  const cam = scene.camera.position;
+  const target = scene.controls.target;
+  const dist = cam.distanceTo(target);
+  const [lat, lon] = current.latLon(target.x, target.z);
+  const tilt = THREE.MathUtils.radToDeg(Math.acos((cam.y - target.y) / dist));
+  return [lat.toFixed(4), lon.toFixed(4), Math.round(dist), Math.round(scene.heading()), Math.round(tilt)].join("_");
+}
+
+function camFrom([lat, lon, dist, heading, tilt]) {
+  const c = scene.controls;
+  const d = THREE.MathUtils.clamp(dist, c.minDistance, c.maxDistance);
+  const t = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(tilt, 0, THREE.MathUtils.radToDeg(c.maxPolarAngle)));
+  const h = THREE.MathUtils.degToRad(heading);
+  const at = current.pos(lat, lon);
+  const target = new THREE.Vector3(at.x, at.y * regionExag(d), at.z);
+  const back = new THREE.Vector3(-Math.sin(t) * Math.sin(h), Math.cos(t), Math.sin(t) * Math.cos(h));
+  return { pos: target.clone().addScaledVector(back, d), target };
+}
+
 function regionPlace(dem) {
   const r = meta.region;
   const k = r.size_m[0] / (r.bbox[2] - r.bbox[0]);
   const cx = (r.bbox[0] + r.bbox[2]) / 2;
   const cy = (r.bbox[1] + r.bbox[3]) / 2;
   return {
+    latLon(x, z) {
+      const lat = 2 * Math.atan(Math.exp((cy - z / k) / R)) - Math.PI / 2;
+      return [THREE.MathUtils.radToDeg(lat), THREE.MathUtils.radToDeg((x / k + cx) / R)];
+    },
     kind: "region",
     id: "region",
     bbox: r.bbox,
@@ -611,13 +682,89 @@ function updateScale() {
   $("north").style.transform = `rotate(${-scene.heading()}deg)`;
 }
 
+let tiles = null;
+let tileErrorAt = -Infinity;
+let tileNote = "";
+// true once the camera has been moved off the overview by hand or by a link
+let roamed = false;
+
+// err is null when a load that failed earlier has gone through
+function tileReport(kind, err) {
+  if (!err) {
+    if ($("status").textContent === tileNote) status("");
+    return;
+  }
+  if (performance.now() - tileErrorAt < 20000) return;
+  tileErrorAt = performance.now();
+  const what = kind === "terrain" ? "sharper terrain" : LAYER_SOURCE[kind];
+  tileNote = `Couldn't load ${what} for part of this view (${err.message}). It stays coarser there for now.`;
+  status(tileNote, true);
+}
+
+// the ranges are stretched upward from far off so they read as relief, and ease to true scale close in
+function regionExag(dist) {
+  const t = THREE.MathUtils.smoothstep(Math.log(dist), Math.log(14000), Math.log(70000));
+  return 1 + (REGION_EXAG - 1) * t;
+}
+
+function groundAt(x, z) {
+  return tiles?.heightAt(x, z) ?? heightAt(current.dem, x / current.width + 0.5, z / current.depth + 0.5);
+}
+
+let exagShown = null;
+function showExag(exag) {
+  const x = Math.round(exag * 10) / 10;
+  if (x === exagShown) return;
+  exagShown = x;
+  $("exag").textContent = x === 1 ? "True scale, no vertical exaggeration" : `Vertical exaggeration ${x}x`;
+}
+
+// moving freely over the region sheet: the point the camera turns about rides the ground,
+// the camera stays above it and neither leaves the sheet
+function roam() {
+  const cam = scene.camera;
+  const target = scene.controls.target;
+  const exag = regionExag(cam.position.distanceTo(target));
+  scene.uniforms.uExag.value = exag;
+  showExag(exag);
+  if (!scene.tween) {
+    const x = THREE.MathUtils.clamp(target.x, -current.width / 2, current.width / 2);
+    const z = THREE.MathUtils.clamp(target.z, -current.depth / 2, current.depth / 2);
+    const lift = (groundAt(x, z) * exag - target.y) * 0.2;
+    cam.position.x += x - target.x;
+    cam.position.z += z - target.z;
+    target.set(x, target.y + lift, z);
+    cam.position.y = Math.max(cam.position.y + lift, groundAt(cam.position.x, cam.position.z) * exag + 150);
+  }
+  tiles.update();
+}
+
+// summit markers sit on whatever ground is drawn, which rises a little as sharper tiles load
+function liftMarkers() {
+  for (const m of markers.values()) m.at.y = groundAt(m.at.x, m.at.z);
+}
+
 async function showPlace(place, cam) {
   endSlide();
+  tiles?.dispose();
+  tiles = null;
+  scene.roam = null;
   scene.setTerrain(place.dem, place.width, place.depth, place.exag);
   if (current?.id !== place.id) dropTextures(current);
   current = place;
+  const region = place.kind === "region";
+  scene.setControls(region ? "map" : "orbit");
+  scene.fogMin = region ? 16000 : 0;
+  if (region) {
+    scene.controls.minDistance = 900;
+    tiles = new Tiles(scene, place, tileReport);
+    tiles.changed = liftMarkers;
+    scene.roam = roam;
+  }
   placeMarkers();
-  $("exag").textContent = place.exag === 1 ? "True scale, no vertical exaggeration" : `Vertical exaggeration ${place.exag}x`;
+  showExag(place.exag);
+  scene.setLines(null);
+  setLines();
   scene.setLidar(null);
   scene.setTexture(null);
   scene.uniforms.uHatch.value = 8;
@@ -626,7 +773,7 @@ async function showPlace(place, cam) {
 }
 
 let regionDem;
-async function goRegion(fly = true) {
+async function goRegion(fly = true, view = null) {
   const token = ++loadToken;
   abort?.abort();
   abort = new AbortController();
@@ -641,6 +788,7 @@ async function goRegion(fly = true) {
   if (token !== loadToken) return;
   const from = state.peak ? peakBy(state.peak) : null;
   const fromView = scene.view();
+  roamed = Boolean(view);
   state.peak = null;
   leaveBowl();
   if (state.layer === "lidar") state.layer = "relief";
@@ -651,7 +799,7 @@ async function goRegion(fly = true) {
     const top = place.pos(from.lat, from.lon);
     const old = current.pos(from.lat, from.lon);
     const off = fromView.position.clone().sub(fromView.target);
-    const target = new THREE.Vector3(top.x, (old.y - 380) * place.exag, top.z);
+    const target = new THREE.Vector3(top.x, (old.y - 380) * regionExag(off.length()), top.z);
     start = { pos: target.clone().add(off), target };
   }
   await showPlace(place, start || overviewCamera(place));
@@ -660,7 +808,7 @@ async function goRegion(fly = true) {
   strip.setWinter(winters[state.winter], viewBands());
   setDay(state.day);
   syncControls();
-  const cam = overviewCamera(place);
+  const cam = view ? camFrom(view) : overviewCamera(place);
   scene.fly(cam.pos, cam.target, start ? 1600 : 0);
 }
 
@@ -676,8 +824,9 @@ async function goPeak(slug) {
   let approach = null;
   if (current?.kind === "region") {
     const at = current.pos(p.lat, p.lon);
-    const target = new THREE.Vector3(at.x, at.y * current.exag, at.z);
-    approach = scene.fly(target.clone().add(new THREE.Vector3(-1800, 9000, 12000)), target, 1300);
+    const off = new THREE.Vector3(-1800, 9000, 12000);
+    const target = new THREE.Vector3(at.x, at.y * regionExag(off.length()), at.z);
+    approach = scene.fly(target.clone().add(off), target, 1300);
   }
   let dem;
   try {
@@ -738,7 +887,7 @@ function setTitle() {
   }
   if (!p) {
     $("sheet-title").textContent = "SoCal Snowpack Sim";
-    $("sheet-sub").textContent = `${meta.peaks.length} ski-touring peaks in the San Gabriel, San Bernardino and San Jacinto Mountains. Real terrain, simulated winters. Pick a peak to fly in.`;
+    $("sheet-sub").textContent = `${meta.peaks.length} ski-touring peaks in the San Gabriel, San Bernardino and San Jacinto Mountains. Real terrain, simulated winters. Pick a peak to fly in, or zoom in anywhere.`;
     $("sheet-note").textContent = `${meta.peaks.length} peaks · 3 ranges`;
     $("facts").hidden = true;
     document.title = "SoCal Snowpack Sim: 34 peaks, simulated winters, 3D terrain";
@@ -1298,6 +1447,14 @@ async function boot() {
   scene.setSnow(state.snow);
   scene.setLayer(state.layer);
   buildClock();
+  scene.controls.addEventListener("start", () => (roamed = current?.kind === "region"));
+  // once the camera has come to rest, so the link is not rewritten on every frame of a drag
+  let rest = null;
+  scene.controls.addEventListener("change", () => {
+    if (!roamed) return;
+    clearTimeout(rest);
+    rest = setTimeout(writeHash, 400);
+  });
   scene.onFrame(() => {
     tick();
     updateMarkers();
@@ -1331,7 +1488,7 @@ async function boot() {
         else planSlide();
       } else if (step.peak) {
         if (state.peak !== step.peak || state.view) await goPeak(step.peak);
-      } else if (state.peak || !current) await goRegion();
+      } else if (state.peak || !current || roamed) await goRegion();
       setOverprint(step.over);
       setLayer(step.layer || "relief");
       strip.setWinter(winters[step.winter], viewBands());
@@ -1356,7 +1513,7 @@ async function boot() {
   if (state.view === "flow") await goFlow();
   else if (state.view === "bowl") await goBowl();
   else if (state.peak) await goPeak(state.peak);
-  else await goRegion(false);
+  else await goRegion(false, state.cam);
   syncControls();
 }
 
