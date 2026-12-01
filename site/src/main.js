@@ -94,7 +94,9 @@ function readHash() {
   state.summits = h.get("n") === "1";
   state.places = h.get("a") === "1";
   state.incidents = h.get("i") === "1";
-  state.closure = h.get("z") === "1";
+  // the routes exist to stay outside the closed area, so a link with them on shows it too
+  // unless it says otherwise
+  state.closure = h.has("z") ? h.get("z") === "1" : state.routes && state.peak === "baldy";
   const cam = (h.get("c") || "").split("_");
   if (cam.length === 5 && cam.every((v) => v !== "" && Number.isFinite(Number(v)))) state.cam = cam.map(Number);
   if (["bowl", "flow"].includes(h.get("v"))) state.view = h.get("v");
@@ -121,6 +123,7 @@ function writeHash() {
     if (state.places) h.set("a", "1");
     if (state.incidents) h.set("i", "1");
     if (state.closure) h.set("z", "1");
+    else if (routesOn()) h.set("z", "0");
     if (state.view) h.set("v", state.view);
     if (roamed && current?.kind === "region") h.set("c", camString());
     h.set("w", state.winter);
@@ -221,9 +224,12 @@ function buildControls() {
   for (const key of ["roads", "trails", "routes", "ski"]) {
     $(key).addEventListener("change", (e) => {
       state[key] = e.target.checked;
+      // the routes come with the area they avoid, which its own switch can then take away
+      if (key === "routes" && routesOn()) state.closure = true;
       setLines();
     });
   }
+  $("closure-switch").addEventListener("change", (e) => showClosure(e.target.checked));
   const wb = $("winters");
   for (const w of Object.values(winters)) {
     const b = document.createElement("button");
@@ -268,8 +274,9 @@ function syncControls() {
   $("incidents").checked = state.incidents;
   $("incident-key").hidden = !state.incidents;
   if (!state.incidents && incidentAt != null) showIncident(null);
-  // pressed whenever the hatching is up, which the Routes switch can also bring about
   $("closure-show").setAttribute("aria-pressed", closureOn());
+  $("closure-switch").checked = closureOn();
+  $("closure-toggle").hidden = Date.now() >= CLOSURE_ENDS;
   $("closure-key").hidden = !closureOn();
   $("ski-key").hidden = !state.ski;
   $("sun-key").hidden = state.layer !== "sun";
@@ -485,10 +492,18 @@ function routesOn() {
   return state.routes && state.peak === "baldy";
 }
 
-// The closed area is hatched when its button on the notice is on, and with the routes, which
-// exist to stay outside it. Never once the order has run out
+// The closed area is hatched while its switch in the legend is on, which the button on the
+// notice also works. Never once the order has run out
 function closureOn() {
-  return Date.now() < CLOSURE_ENDS && (state.closure || routesOn());
+  return Date.now() < CLOSURE_ENDS && state.closure;
+}
+
+// The switch in the legend only draws the hatching, like any other layer. The notice's button
+// also goes and looks at the area when it is off the sheet, out of view or a speck from far out
+function showClosure(on, go = false) {
+  state.closure = on;
+  setLines();
+  if (on && go && current && !closureInView()) lookAt(CLOSURE_VIEW);
 }
 
 // an overlay's files are only fetched the first time one of its switches is turned on
@@ -1045,12 +1060,7 @@ function buildClosure() {
   // is still a button to switch it off with
   $("closure").hidden = over || (dismissed && !state.closure);
   if (over) state.closure = false;
-  $("closure-show").addEventListener("click", () => {
-    state.closure = !state.closure;
-    setLines();
-    // off the sheet, out of view or a speck from far out, so go and look at it
-    if (state.closure && current && !closureInView()) lookAt(CLOSURE_VIEW);
-  });
+  $("closure-show").addEventListener("click", () => showClosure(!state.closure, true));
   $("closure-hide").addEventListener("click", () => {
     $("closure").hidden = true;
     state.closure = false;
