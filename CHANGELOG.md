@@ -44,6 +44,7 @@ what appears on its GitHub release page.
 
 - Trails and roads keep the same width on screen at every zoom. They used to swell into blobs or thin out as
   the map sharpened.
+- Scrolling over a peak's name or the scale bar zooms the map. The wheel used to do nothing there.
 - The tour card no longer covers the winter timeline on phones and tablets, or the day line on desktop.
 
 ## [0.1.0] - 2026-11-23
