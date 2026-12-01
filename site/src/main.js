@@ -56,7 +56,7 @@ const OVERPRINTS = [
   { key: "freeze", name: "Freeze-thaw", sw: "repeating-linear-gradient(45deg, var(--ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, var(--ink) 0 1px, transparent 1px 4px)" },
 ];
 
-const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, ski: false, summits: false, places: false, closure: false, cam: null, winter: "typical", day: null };
+const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, ski: false, summits: false, places: false, incidents: false, closure: false, cam: null, winter: "typical", day: null };
 let meta;
 let winters;
 let model;
@@ -93,6 +93,7 @@ function readHash() {
   state.ski = h.get("k") === "1";
   state.summits = h.get("n") === "1";
   state.places = h.get("a") === "1";
+  state.incidents = h.get("i") === "1";
   // the routes exist to stay outside the closed area, so a link with them on shows it too
   // unless it says otherwise
   state.closure = h.has("z") ? h.get("z") === "1" : state.routes && state.peak === "baldy";
@@ -120,6 +121,7 @@ function writeHash() {
     if (state.ski) h.set("k", "1");
     if (state.summits) h.set("n", "1");
     if (state.places) h.set("a", "1");
+    if (state.incidents) h.set("i", "1");
     if (state.closure) h.set("z", "1");
     else if (routesOn()) h.set("z", "0");
     if (state.view) h.set("v", state.view);
@@ -269,6 +271,9 @@ function syncControls() {
   $("summits").checked = state.summits;
   $("places").checked = state.places;
   $("place-key").hidden = !state.places;
+  $("incidents").checked = state.incidents;
+  $("incident-key").hidden = !state.incidents;
+  if (!state.incidents && incidentAt != null) showIncident(null);
   $("closure-show").setAttribute("aria-pressed", closureOn());
   $("closure-switch").checked = closureOn();
   $("closure-toggle").hidden = Date.now() >= CLOSURE_ENDS;
@@ -324,12 +329,14 @@ function dropTextures(place) {
 // names of the closed ski areas, from ski.json once the switch has been on
 let skiAreas = [];
 
-// more names for the map, each kind from one file fetched the first time its switch is on:
-// every other named summit, and trailheads, campsites and the like
+// more marks for the map, each kind from one file fetched the first time its switch is on:
+// every other named summit, trailheads, campsites and the like, and avalanches on record
 const EXTRAS = {
   summits: { what: "the named peaks", rows: [] },
   places: { what: "the trailheads and campsites", rows: [] },
+  incidents: { what: "the recorded avalanches", rows: [] },
 };
+const NAMED = ["summits", "places"];
 const PLACE_NAMES = { trailhead: "Trailhead", parking: "Parking", camp: "Campsite", picnic: "Picnic site", hut: "Hut", ranger: "Ranger station" };
 
 async function showExtras(name) {
@@ -340,7 +347,7 @@ async function showExtras(name) {
     try {
       const file = await (x.data ||= getJSON(`${name}.json`));
       x.rows = file[name];
-      // only the places file sorts its rows into kinds; the empty list marks the other as loaded
+      // only the places file sorts its rows into kinds; the empty list marks the others as loaded
       x.kinds = file.kinds || [];
     } catch (err) {
       x.data = null;
@@ -354,16 +361,16 @@ async function showExtras(name) {
 // what the search box found last; it keeps its name on the map until the box is emptied
 let found = null;
 
-// every name the search box can find: the model's peaks at once, the rest from the same two
-// files as the switches
+// every name the search box can find: the model's peaks at once, the rest from the files
+// behind the Named peaks and Trailheads switches
 let searchNote = "";
 async function searchRows(peaks) {
   let summits;
   let places;
   try {
-    [summits, places] = await Promise.all(Object.keys(EXTRAS).map((name) => (EXTRAS[name].data ||= getJSON(`${name}.json`))));
+    [summits, places] = await Promise.all(NAMED.map((name) => (EXTRAS[name].data ||= getJSON(`${name}.json`))));
   } catch (err) {
-    for (const x of Object.values(EXTRAS)) if (!x.kinds) x.data = null;
+    for (const name of NAMED) if (!EXTRAS[name].kinds) EXTRAS[name].data = null;
     searchNote = `Couldn't load the place names to search (${err.message}). The ${meta.peaks.length} peaks can still be found.`;
     status(searchNote, true);
     throw err;
@@ -397,6 +404,63 @@ function buildPlaceSearch() {
       found = null;
       if (current) placeMarkers();
     },
+  });
+}
+
+// the recorded avalanche whose account is open, as its place in the list
+let incidentAt = null;
+const LONG_DATE = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+
+// some accounts give only the year
+function incidentDate(it) {
+  return it.date.length > 4 ? LONG_DATE.format(new Date(`${it.date}T00:00:00Z`)) : it.date;
+}
+
+// Open the account of one recorded avalanche, or close it with null. `go` takes the
+// three-ranges map to the spot; a click on a diamond does not need it
+function showIncident(i, go = false) {
+  const rows = EXTRAS.incidents.rows;
+  incidentAt = i;
+  $("incident-card").hidden = i == null;
+  for (const [key, m] of markers) {
+    if (key === `incident:${i}`) m.el.setAttribute("aria-current", "true");
+    else if (key.startsWith("incident:")) m.el.removeAttribute("aria-current");
+  }
+  if (i == null) return;
+  const it = rows[i];
+  $("incident-title").textContent = it.title;
+  $("incident-date").textContent = incidentDate(it);
+  $("incident-what").textContent = it.what;
+  $("incident-where").textContent = it.where;
+  const links = it.sources.flatMap((s, k) => {
+    const a = document.createElement("a");
+    a.href = s.url;
+    a.textContent = s.name;
+    return k ? [", ", a] : [a];
+  });
+  $("incident-sources").replaceChildren("Reported by ", ...links, ".");
+  $("incident-earlier").disabled = i === 0;
+  $("incident-later").disabled = i === rows.length - 1;
+  // a button that has just gone dead under the keyboard hands on to its opposite
+  if (document.activeElement?.disabled) $(i ? "incident-earlier" : "incident-later").focus();
+  // on a phone the card is under the map, out of sight of whatever opened it
+  $("incident-card").scrollIntoView({ block: "nearest" });
+  if (!go) return;
+  // where the card lies over the map, look a little west so the diamond comes out beside it
+  const aside = matchMedia("(min-width: 861px)").matches ? 0.008 : 0;
+  lookAt([it.lat, it.lon - aside, 5000, 0, 38]);
+}
+
+function buildIncidents() {
+  $("incident-earlier").addEventListener("click", () => showIncident(incidentAt - 1, true));
+  $("incident-later").addEventListener("click", () => showIncident(incidentAt + 1, true));
+  $("incident-close").addEventListener("click", () => showIncident(null));
+  // the latest first, since that is the one a visitor is likeliest to have heard of
+  $("incident-tour").addEventListener("click", () => {
+    const n = EXTRAS.incidents.rows.length;
+    if (n) showIncident(n - 1, true);
+    // not loaded: ask again, which says so if it fails
+    else showExtras("incidents");
   });
 }
 
@@ -834,6 +898,23 @@ function placeMarkers() {
       el.append(label);
       box.append(el);
       markers.set(`place:${i}`, { el, at, extra: true, place: true });
+    });
+  }
+  if (state.incidents) {
+    EXTRAS.incidents.rows.forEach((it, i) => {
+      const at = current.pos(it.lat, it.lon);
+      if (!at) return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "marker incident";
+      // ahead of the minor peaks, and of two at one spot the later ahead of the earlier
+      b.dataset.rank = 2.2e4 + i;
+      b.innerHTML = `<span>${it.date.slice(0, 4)}</span>`;
+      b.setAttribute("aria-label", `Recorded avalanche, ${incidentDate(it)}: ${it.title}`);
+      if (i === incidentAt) b.setAttribute("aria-current", "true");
+      b.addEventListener("click", () => showIncident(i));
+      box.append(b);
+      markers.set(`incident:${i}`, { el: b, at });
     });
   }
   if (state.summits) {
@@ -1938,6 +2019,7 @@ function keys(e) {
     closePanels();
     if (tour.active) tour.end();
     measure.stop();
+    showIncident(null);
     return;
   }
   if (!$("findings").hidden || !$("about").hidden) return;
@@ -2001,6 +2083,7 @@ async function boot() {
   buildIndex();
   buildControls();
   buildPlaceSearch();
+  buildIncidents();
   scene.setOverprint(state.over);
   scene.setSnow(state.snow);
   scene.setLayer(state.layer);

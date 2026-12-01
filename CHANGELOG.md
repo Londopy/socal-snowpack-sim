@@ -59,6 +59,8 @@ what appears on its GitHub release page.
   through them, with an elevation profile.
 - Add a GPX track, or drop the file on the map, to draw your own track with its profile. The file stays in
   the browser.
+- A Recorded avalanches switch: slides with a published account, each placed on the map with what the
+  account says and a link to it.
 
 ### Changed
 
