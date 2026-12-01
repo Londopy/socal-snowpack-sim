@@ -1,4 +1,8 @@
-export const LAYERS = ["relief", "imagery", "topo", "lidar", "slope", "aspect"];
+export const LAYERS = ["relief", "imagery", "topo", "lidar", "slope", "aspect", "sun"];
+// sun positions the hours-of-sun pass adds up, and the hours its output of 1 stands for
+export const SUN_SAMPLES = 24;
+// the longest day of the season, 30 April, has 13 hours of sun
+const SUN_FULL_H = 14;
 export const OVERPRINTS = ["off", "all", "storm", "wind", "wet", "persistent", "freeze"];
 
 export const vertex = /* glsl */ `
@@ -71,6 +75,7 @@ uniform sampler2D uMask;    // where detail tiles cover the sheet
 uniform vec2 uMaskScale;
 uniform vec2 uMaskOffset;
 uniform vec4 uSheet;        // west, north, east and south edges of the sheet
+uniform sampler2D uSunHours; // hours of direct sun over the day, as a share of fourteen
 uniform sampler2D uHeights; // the sheet's own heights in metres, for cast shadows
 uniform float uTop;         // the highest of them
 
@@ -233,6 +238,14 @@ void main() {
     vec3 c = 0.55 + 0.33 * vec3(cos(h), cos(h - 2.094), cos(h + 2.094));
     col = srgb(c) * (0.55 + 0.55 * lit);
     col = mix(col, vec3(dot(col, vec3(0.33))), smoothstep(12.0, 4.0, slope));
+  } else if (uLayer == 6) {
+    float x = texture2D(uSunHours, suv).r * 4.0;
+    vec3 c = srgb(vec3(0.14, 0.19, 0.37));
+    c = mix(c, srgb(vec3(0.17, 0.44, 0.56)), clamp(x, 0.0, 1.0));
+    c = mix(c, srgb(vec3(0.18, 0.63, 0.53)), clamp(x - 1.0, 0.0, 1.0));
+    c = mix(c, srgb(vec3(0.56, 0.79, 0.35)), clamp(x - 2.0, 0.0, 1.0));
+    c = mix(c, srgb(vec3(0.97, 0.90, 0.39)), clamp(x - 3.0, 0.0, 1.0));
+    col = c * (0.62 + 0.45 * lit);
   }
 
   vec4 A = grid(uGridA, aspect, vElev);
@@ -242,7 +255,8 @@ void main() {
   // the day clock lights the terrain from the real sun, so night has to go dark
   if (uClock) col *= mix(srgb(vec3(0.45, 0.5, 0.66)), vec3(1.0), uDaylight);
 
-  if (uSnow) {
+  // the hours-of-sun layer is a reading of the ground, which snow would only hide
+  if (uSnow && uLayer != 6) {
     float swe = A.x * onModel;
     float cover = smoothstep(12.0, 45.0, swe) * (1.0 - smoothstep(52.0, 62.0, slope));
     vec3 snow = mix(srgb(vec3(0.43, 0.50, 0.70)), srgb(vec3(0.99, 0.99, 0.97)), pow(shade, 1.3));
@@ -318,6 +332,53 @@ void main() {
   col = mix(col, uPaper, fog * 0.55);
   gl_FragColor = vec4(col, 1.0);
   #include <colorspace_fragment>
+}
+`;
+
+// One pass over the sheet's height grid: for each cell, add up the sun positions of a day
+// that reach it, by the same march the terrain shader uses for shadows, at true scale
+export const sunHoursVertex = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = vec4(position.xy, 0.0, 1.0);
+}
+`;
+
+export const sunHoursFragment = /* glsl */ `
+precision highp float;
+uniform sampler2D uHeights;
+uniform float uTop;
+uniform vec2 uSize;        // the sheet in metres
+uniform vec2 uCell;        // one height cell as a share of the sheet
+uniform vec3 uSuns[${SUN_SAMPLES}];
+uniform float uHoursEach;
+varying vec2 vUv;
+
+float direct(float h, vec3 sun) {
+  float reach = min((uTop - h) / sun.y, 0.25 * max(uSize.x, uSize.y));
+  if (reach <= 0.0) return 1.0;
+  float lit = 1.0;
+  for (int i = 1; i <= 16; i++) {
+    float t = reach * pow(float(i) / 16.0, 1.6);
+    float over = h + sun.y * t - texture2D(uHeights, vUv + sun.xz * t / uSize).r;
+    // the soft edge narrows with a low sun, or open ground would lose its first and last hour
+    lit = min(lit, over / (t * min(0.05, sun.y)));
+  }
+  return clamp(lit, 0.0, 1.0);
+}
+
+void main() {
+  float h = texture2D(uHeights, vUv).r;
+  float east = texture2D(uHeights, vUv + vec2(uCell.x, 0.0)).r - texture2D(uHeights, vUv - vec2(uCell.x, 0.0)).r;
+  float south = texture2D(uHeights, vUv + vec2(0.0, uCell.y)).r - texture2D(uHeights, vUv - vec2(0.0, uCell.y)).r;
+  vec3 n = normalize(vec3(-east / (2.0 * uCell.x * uSize.x), 1.0, -south / (2.0 * uCell.y * uSize.y)));
+  float hours = 0.0;
+  for (int i = 0; i < ${SUN_SAMPLES}; i++) {
+    // a slope facing away from the sun gets none, however clear the sky above it
+    hours += uHoursEach * direct(h, uSuns[i]) * smoothstep(0.0, 0.02, dot(n, uSuns[i]));
+  }
+  gl_FragColor = vec4(vec3(hours / ${SUN_FULL_H}.0), 1.0);
 }
 `;
 

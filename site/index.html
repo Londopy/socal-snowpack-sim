@@ -66,7 +66,14 @@
             <button type="button" class="clock-play" id="clock-play" aria-label="Run the clock"><svg viewBox="0 0 16 16"><path id="clock-icon" d="M4 2 L13 8 L4 14 Z" /></svg></button>
             <label for="clock-hour" id="clock-label">7:00 am</label>
             <input type="range" id="clock-hour" min="5" max="21" step="0.25" value="7" />
-            <p>Illustrated. The model knows a slope thawed and refroze that day, not the hour, so here slopes soften while the real sun is on them.</p>
+            <div class="sun-row">
+              <svg class="sun-dial" viewBox="-50 -50 100 100" role="img" aria-label="The sun's path across the sky on this date, north where the map's north is">
+                <circle class="rim" r="44" />
+                <g id="sun-turn"><text y="-37">N</text><path id="sun-track" /><circle id="sun-dot" r="4.5" /></g>
+              </svg>
+              <p id="sun-times"></p>
+            </div>
+            <p class="thaw-note">Illustrated. The model knows a slope thawed and refroze that day, not the hour, so here slopes soften while the real sun is on them.</p>
           </div>
         </div>
         <p class="exag" id="exag"></p>
@@ -87,6 +94,7 @@
           <fieldset>
             <legend>Map</legend>
             <div class="layers" id="layers"></div>
+            <p class="sun-key" id="sun-key" hidden><span>0 h</span><i aria-hidden="true"></i><span>14 h of sun, clear sky</span></p>
             <div class="lines">
               <label class="toggle" title="Highways, mountain roads and 4WD roads from the USGS National Map"><input type="checkbox" id="roads" /> Roads <i class="k-road" aria-hidden="true"></i></label>
               <label class="toggle" title="Trails from the USGS National Map"><input type="checkbox" id="trails" /> Trails <i class="k-trail" aria-hidden="true"></i></label>
@@ -195,5 +203,6 @@
 
     <div class="tip" id="tip" role="tooltip" hidden></div>
     <script type="module" src="./src/main.js"></script>
+    <script data-goatcounter="https://londopy.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
   </body>
 </html>

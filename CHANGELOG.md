@@ -34,6 +34,10 @@ what appears on its GitHub release page.
 - A notice of the Mt. Baldy area closure (Forest Order 05-01-26-15) that takes itself down when the order ends.
 - A preview image and description when the site's link is shared.
 - The latitude, longitude and elevation under the mouse, shown on the map.
+- Page views are counted with GoatCounter, which sets no cookies. About says what is sent.
+- An Hours of sun layer: the hours of direct sun each slope would get on the date in view if the sky were clear.
+- The day clock shows sunrise, sunset and the sun's path, and the simulated air temperature for the hour;
+  the readout under the mouse gives it for that height.
 - Optional ski runs and lifts from OpenStreetMap, coloured by difficulty, for Mountain High, Mt. Baldy, Snow
   Summit, Bear Mountain, Snow Valley and Mt. Waterman, with abandoned lifts and the old Snow Forest runs dashed.
   The Palm Springs tramway is drawn as a lift.
