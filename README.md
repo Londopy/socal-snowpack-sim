@@ -43,7 +43,8 @@ switch the map, and play a dry, typical or big simulated winter day by day.
   </tr>
 </table>
 
-- **Map layers:** painted relief, USGS satellite, USGS topo, 3DEP lidar hillshade, slope angle, aspect.
+- **Map layers:** painted relief, USGS satellite, USGS topo, 3DEP lidar hillshade, slope angle, aspect, with optional trails and roads.
+- **Free roaming:** zoom into the three-ranges map anywhere and the terrain sharpens to about 8 m as you go.
 - **Winter playback:** snow cover and the main avalanche problem on each slope, a day line with the weather, and a small aspect-and-elevation chart per problem.
 - **Freeze-thaw:** which slopes thawed and refroze, corn and ice, with an illustrated day clock on the real sun path.
 - **Findings and a tour:** the range-wide charts below, interactive, plus findings for each peak:
@@ -315,7 +316,10 @@ After changing the model or the peak list, rebuild that data with
 `python src/export_site.py` (after the three steps above). It writes finer elevation grids, pulls
 a lidar hillshade for each peak from the USGS 3DEP service (slow the first time, cached in
 `data/lidar/`), and re-runs the dry, typical and big winters with the same seed as `model.py`.
-Satellite and topo layers load live from the USGS National Map.
+Satellite and topo layers load live from the USGS National Map, and the finer elevation tiles
+the three-ranges map pulls in as you zoom load live from the AWS Terrain Tiles.
+`python src/export_lines.py` rebuilds the trails and roads in `site/public/data/lines.json`
+from the USGS National Map (it caches the downloads in `data/lines/`).
 
 The Baldy Bowl close-up has its own two steps. `python src/export_bowl.py` pulls the 3 m grid and
 picks the release zone. `src/run_avaframe.py` computes the run-out with
@@ -351,6 +355,8 @@ weather. Before anything like that is shown to the public it needs, at minimum:
 - Viewer: lidar hillshade from the USGS 3DEP elevation service, satellite and topo from the
   USGS National Map (public domain); built with three.js and Vite (MIT) and set in Barlow
   (SIL Open Font License).
+- Trails and roads: USGS National Map transportation data (National Transportation Dataset,
+  built on U.S. Census Bureau TIGER/Line and U.S. Forest Service data; public domain).
 - Baldy Bowl run-out: computed offline with [AvaFrame](https://avaframe.org) com1DFA 2.2
   (EUPL-1.2). Only its output is in this repo.
 
