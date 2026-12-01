@@ -108,11 +108,11 @@ const el = (name, attrs = {}) => {
   return node;
 };
 
-// every nth sample, so that a long track does not cost a long path; corners and the starts of
-// stretches are always kept
-function thin(samples, most) {
+// every nth sample, so that a long line does not cost a long path. The starts of stretches are
+// always kept, and so are corners where they are few enough to be marked on the map
+function thin(samples, most, corners = false) {
   const n = Math.ceil(samples.length / most);
-  return n < 2 ? samples : samples.filter((s, i) => i % n === 0 || s.start || s.corner || i === samples.length - 1);
+  return n < 2 ? samples : samples.filter((s, i) => i % n === 0 || s.start || (corners && s.corner) || i === samples.length - 1);
 }
 
 // The lines drawn over the map, in an svg that covers the frame. Each is redrawn from its
@@ -140,20 +140,28 @@ export class PathLayer {
       this.svg.insertBefore(p.g, this.mark);
       this.paths.set(name, p);
     }
-    p.samples = thin(samples, 1500);
+    p.samples = thin(samples, 1500, corners);
     p.corners = corners;
     this.view = "";
   }
 
-  // a spot along a line, picked out from its profile; null takes it away
+  // a spot along a line, picked out from its profile; null takes it away. Only the mark is
+  // moved, since this runs for every move of the pointer along the profile
   dot(sample) {
     this.at = sample;
-    this.view = "";
+    const at = sample && this.scene?.project(sample.x, sample.h, sample.z);
+    this.mark.setAttribute("visibility", at?.front ? "visible" : "hidden");
+    if (at?.front) {
+      this.mark.setAttribute("cx", at.x.toFixed(1));
+      this.mark.setAttribute("cy", at.y.toFixed(1));
+    }
   }
 
   update(scene) {
+    this.scene = scene;
     const cam = scene.camera;
-    const view = `${cam.position.toArray()} ${cam.quaternion.toArray()} ${scene.uniforms.uExag.value} ${scene.canvas.clientWidth}x${scene.canvas.clientHeight}`;
+    // the aspect too: after a resize it changes a frame later than the canvas does
+    const view = `${cam.position.toArray()} ${cam.quaternion.toArray()} ${cam.aspect} ${scene.uniforms.uExag.value} ${scene.canvas.clientWidth}x${scene.canvas.clientHeight}`;
     if (view === this.view) return;
     this.view = view;
     for (const p of this.paths.values()) {
@@ -173,12 +181,7 @@ export class PathLayer {
       p.casing.setAttribute("d", d);
       p.line.setAttribute("d", d);
     }
-    const at = this.at && scene.project(this.at.x, this.at.h, this.at.z);
-    this.mark.setAttribute("visibility", at?.front ? "visible" : "hidden");
-    if (at?.front) {
-      this.mark.setAttribute("cx", at.x.toFixed(1));
-      this.mark.setAttribute("cy", at.y.toFixed(1));
-    }
+    this.dot(this.at);
   }
 }
 
@@ -221,12 +224,15 @@ export function drawProfile(box, samples, onPoint) {
   };
   pts.forEach((s, i) => {
     const fill = s.start ? null : slopeColour(Math.max(s.slope, pts[i - 1].slope));
+    // a stretch's last bar stops where the stretch does, not across the gap to the next one
+    if (s.start && i) flush(px(pts[i - 1]));
+    if (s.start) run = null;
     if (run && run.fill === fill) return;
     const x = s.start ? px(s) : px(pts[i - 1]);
     flush(x);
     run = { fill, x };
   });
-  flush(W);
+  flush(px(pts.at(-1)));
   const cursor = el("line", { class: "cursor", y1: TOP - 4, y2: H, visibility: "hidden" });
   svg.append(cursor);
   const readout = document.createElement("p");

@@ -21,6 +21,8 @@ export function buildMeasure({ $, map, layer, pointAt, centre, ground }) {
     $("measure-note").hidden = !drawn;
     $("measure-undo").disabled = !corners.length;
     $("measure-clear").disabled = !corners.length;
+    // a button that has just gone dead under the keyboard hands on to the one that has not
+    if (document.activeElement?.disabled) $("measure-done").focus();
     if (!drawn) return;
     $("measure-stats").innerHTML = statRows(summary(samples));
     drawProfile($("measure-chart"), samples, (at) => layer.dot(at));
