@@ -112,9 +112,12 @@ and runs courses.</p>
 </ul>
 
 <h3>Moving between peaks</h3>
-<p>Going from one peak's map to another more than about 10 km away, snow runs down over the map for a second while it
-changes. It is only there to show you have travelled; it means nothing about either peak. If your device is set to
-reduce motion it does not play.</p>
+<p>Going from one peak's map to another more than about 10 km away, something runs over the map for a second while it
+changes. Each time it is a different one of the things that go wrong in these mountains, with its name in the corner:
+a storm slab, a wind slab, a wet loose slide, a persistent slab going in blocks, a cornice fall, rockfall, or the
+glare of low sun on snow. Which one you get is picked at random. It is a drawing to show you have travelled, and it
+says nothing about either peak or about the day on the map. If your device is set to reduce motion it does not
+play.</p>
 
 <h3>Keys</h3>
 <p>On the three-ranges map, drag to move, right-drag or two fingers to turn and tilt, and scroll or pinch to zoom toward
