@@ -5,6 +5,9 @@ STEP_M web-mercator metres: the first pair is measured east and south from the r
 sheet's north-west corner, the rest from the point before. City streets are left out;
 local roads are kept only where the Forest Service is their source.
 
+Trails keep the name the USGS has for them. "names" lists each name once, and "named" is
+pairs of a line's place in "lines" and its name's place in "names".
+
 Pages from the service are cached in data/lines/; delete it to download them again.
 
 Usage:  python src/export_lines.py        (after export_site.py)
@@ -12,6 +15,7 @@ Usage:  python src/export_lines.py        (after export_site.py)
 import hashlib
 import json
 import os
+import re
 import urllib.parse
 import urllib.request
 
@@ -23,22 +27,22 @@ PAGE = 2000
 STEP_M = 2.0
 TOLERANCE_M = 3.0
 CLASSES = ["highway", "road", "track", "trail"]
-# layer id, filter, class
+# layer id, filter, class, fields
 SOURCES = [
-    (29, "1=1", "highway"),
-    (30, "1=1", "highway"),
-    (31, "1=1", "road"),
-    (32, "source_originator = 'U.S. Forest Service'", "road"),
-    (35, "1=1", "track"),
-    (37, "1=1", "trail"),
+    (29, "1=1", "highway", "objectid"),
+    (30, "1=1", "highway", "objectid"),
+    (31, "1=1", "road", "objectid"),
+    (32, "source_originator = 'U.S. Forest Service'", "road", "objectid"),
+    (35, "1=1", "track", "objectid"),
+    (37, "1=1", "trail", "objectid,name"),
 ]
 
 
-def fetch_page(layer, where, bbox, offset):
+def fetch_page(layer, where, bbox, offset, fields):
     q = urllib.parse.urlencode({
         "where": where, "geometry": ",".join("%.1f" % v for v in bbox),
         "geometryType": "esriGeometryEnvelope", "inSR": 3857, "outSR": 3857,
-        "spatialRel": "esriSpatialRelIntersects", "outFields": "objectid",
+        "spatialRel": "esriSpatialRelIntersects", "outFields": fields,
         "orderByFields": "objectid", "geometryPrecision": 1,
         "resultOffset": offset, "resultRecordCount": PAGE, "f": "json"})
     # the whole query is in the name, so a changed filter or sheet never reuses an old page
@@ -55,13 +59,30 @@ def fetch_page(layer, where, bbox, offset):
         return json.load(f)
 
 
-def fetch_paths(layer, where, bbox):
+def tidy_name(name):
+    """A trail's name as it should read on the map, or None if it has none. The Forest
+    Service's names come in capitals, and the Pacific Crest Trail as numbered sections."""
+    name = " ".join((name or "").split())
+    if not name:
+        return None
+    if re.fullmatch(r"PCT SECTION \w+", name):
+        return "Pacific Crest Trail"
+    if name.isupper():
+        name = re.sub(r"[A-Z]+", lambda m: m.group().capitalize(), name)
+        name = re.sub(r" (Of|The|And|To|At|In|On)(?= )", lambda m: m.group().lower(), name)
+        name = re.sub(r"\bPct\b", "PCT", name)
+    return re.sub(r"'S\b", "'s", name)
+
+
+def fetch_paths(layer, where, bbox, fields="objectid"):
+    """Every path on the layer as (name, path). The name is None unless fields asks for it."""
     paths = []
     offset = 0
     while True:
-        page = fetch_page(layer, where, bbox, offset)
+        page = fetch_page(layer, where, bbox, offset, fields)
         for feature in page["features"]:
-            paths.extend(feature.get("geometry", {}).get("paths", []))
+            name = tidy_name(feature.get("attributes", {}).get("name"))
+            paths.extend((name, path) for path in feature.get("geometry", {}).get("paths", []))
         if not page.get("exceededTransferLimit"):
             return paths
         offset += len(page["features"])
@@ -123,20 +144,30 @@ def pack(pts, bbox, cls, classes=CLASSES):
     return out if len(out) > 3 else None
 
 
-def main():
-    bbox = json.load(open(os.path.join(OUT, "site.json")))["region"]["bbox"]
+def collect(bbox):
+    """Everything lines.json holds for one sheet."""
     lines = []
-    for layer, where, cls in SOURCES:
-        paths = fetch_paths(layer, where, bbox)
+    names = {}
+    named = []
+    for layer, where, cls, fields in SOURCES:
+        paths = fetch_paths(layer, where, bbox, fields)
         n = len(lines)
-        for path in paths:
+        for name, path in paths:
             for run in runs_inside(path, bbox):
                 packed = pack(simplify(run, TOLERANCE_M), bbox, cls)
-                if packed:
-                    lines.append(packed)
+                if not packed:
+                    continue
+                if name:
+                    named += [len(lines), names.setdefault(name, len(names))]
+                lines.append(packed)
         print(f"layer {layer:2d} {cls:8s} {len(paths):6d} paths, {len(lines) - n:6d} lines kept")
+    return dict(step=STEP_M, origin=[bbox[0], bbox[3]], classes=CLASSES, lines=lines, names=list(names), named=named)
+
+
+def main():
+    bbox = json.load(open(os.path.join(OUT, "site.json")))["region"]["bbox"]
     with open(os.path.join(OUT, "lines.json"), "w") as f:
-        json.dump(dict(step=STEP_M, origin=[bbox[0], bbox[3]], classes=CLASSES, lines=lines), f, separators=(",", ":"))
+        json.dump(collect(bbox), f, separators=(",", ":"))
 
 
 if __name__ == "__main__":
