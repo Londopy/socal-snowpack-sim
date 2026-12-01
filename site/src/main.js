@@ -1429,6 +1429,10 @@ async function goRegion(fly = true, view = null) {
 
 // peaks this far apart are a journey, and get the snow between them; nearer ones just change
 const FAR_KM = 10;
+// after this many in one visit the point has been made. The count is kept nowhere, so they
+// are back when the page is next loaded
+const SWEEPS = 10;
+let sweeps = 0;
 
 // whether going to a peak from the sheet in view is a long way: one peak's sheet or close-up
 // to another's. From the three-ranges map the camera flies in, which is its own transition
@@ -1442,7 +1446,8 @@ function farFrom(p) {
 async function goPeak(slug) {
   const p = peakBy(slug);
   if (!p) return;
-  const snow = farFrom(p) ? sweep.cover() : null;
+  const snow = sweeps < SWEEPS && farFrom(p) ? sweep.cover() : null;
+  if (snow) sweeps++;
   try {
     await loadPeak(p, snow?.covered);
   } finally {

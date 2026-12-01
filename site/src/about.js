@@ -116,8 +116,8 @@ and runs courses.</p>
 changes. Each time it is a different one of the things that go wrong in these mountains, with its name in the corner:
 a storm slab, a wind slab, a wet loose slide, a persistent slab going in blocks, a cornice fall, rockfall, or the
 glare of low sun on snow. Which one you get is picked at random. It is a drawing to show you have travelled, and it
-says nothing about either peak or about the day on the map. If your device is set to reduce motion it does not
-play.</p>
+says nothing about either peak or about the day on the map. After ten of them it stops for the rest of the visit, and
+starts again when the page is reloaded. If your device is set to reduce motion it does not play at all.</p>
 
 <h3>Keys</h3>
 <p>On the three-ranges map, drag to move, right-drag or two fingers to turn and tilt, and scroll or pinch to zoom toward
