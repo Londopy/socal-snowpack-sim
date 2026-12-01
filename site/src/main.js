@@ -2018,7 +2018,11 @@ async function boot() {
       const hit = current && groundUnder(x, y);
       return hit ? current.latLon(hit.x, hit.z) : null;
     },
-    centre: () => current.latLon(scene.controls.target.x, scene.controls.target.z),
+    // the ground under the cross, which on tilted terrain is not the point the view turns about
+    centre() {
+      const r = scene.canvas.getBoundingClientRect();
+      return this.pointAt(r.left + r.width / 2, r.top + r.height / 2);
+    },
     ground: groundFor,
   });
   buildClosure();

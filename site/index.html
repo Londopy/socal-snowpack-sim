@@ -97,6 +97,23 @@
         </div>
       </main>
 
+      <div class="pathbox" id="pathbox">
+        <section class="pathcard" id="measure" hidden aria-labelledby="measure-h">
+          <h2 id="measure-h">Measure</h2>
+          <p class="path-hint" id="measure-hint" aria-live="polite"></p>
+          <p class="path-hint keys-only">With the map focused, Enter adds the point under the cross.</p>
+          <dl class="path-stats" id="measure-stats" hidden></dl>
+          <p class="path-hint" id="measure-off" hidden>Part of this line is off the sheet and is left out.</p>
+          <div class="path-chart" id="measure-chart" hidden></div>
+          <p class="path-note" id="measure-note" hidden><span class="slope-key"><i style="background: #f6e58d"></i>25&deg;<i style="background: #f0932b"></i>30&deg;<i style="background: #d63031"></i>35&deg;<i style="background: #6c1d6f"></i>45&deg; and steeper ground under the line.</span> Straight between your points, not a route. Zoom in for a closer reading.</p>
+          <div class="path-nav">
+            <button type="button" id="measure-undo">Undo</button>
+            <button type="button" id="measure-clear">Clear</button>
+            <button type="button" id="measure-done">Done</button>
+          </div>
+        </section>
+      </div>
+
       <aside class="legend" id="legend" aria-label="Legend">
         <div class="tabs" role="tablist" aria-label="Panels">
           <button type="button" role="tab" id="tab-index" aria-controls="index">Peaks</button>
@@ -202,23 +219,6 @@
           <button type="button" id="slide-flow" hidden>Computed flow</button>
           <button type="button" id="slide-back">Back to Mt. Baldy</button>
         </div>
-      </div>
-
-      <div class="pathbox" id="pathbox">
-        <section class="pathcard" id="measure" hidden aria-labelledby="measure-h">
-          <h2 id="measure-h">Measure</h2>
-          <p class="path-hint" id="measure-hint" aria-live="polite"></p>
-          <p class="path-hint keys-only">With the map focused, Enter adds the point under the cross.</p>
-          <dl class="path-stats" id="measure-stats" hidden></dl>
-          <p class="path-hint" id="measure-off" hidden>Part of this line is off the sheet and is left out.</p>
-          <div class="path-chart" id="measure-chart" hidden></div>
-          <p class="path-note" id="measure-note" hidden><span class="slope-key"><i style="background: #f6e58d"></i>25&deg;<i style="background: #f0932b"></i>30&deg;<i style="background: #d63031"></i>35&deg;<i style="background: #6c1d6f"></i>45&deg; and steeper ground under the line.</span> Straight between your points, not a route. Heights and slope are read off the terrain as drawn, so zoom in for a closer reading.</p>
-          <div class="path-nav">
-            <button type="button" id="measure-undo">Undo</button>
-            <button type="button" id="measure-clear">Clear</button>
-            <button type="button" id="measure-done">Done</button>
-          </div>
-        </section>
       </div>
 
       <aside class="tour-card" id="tour" hidden aria-live="polite">
