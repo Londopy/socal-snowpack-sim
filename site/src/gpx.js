@@ -40,7 +40,8 @@ export function readGpx(text) {
 }
 
 // A recorder logs a point a second, far more than the map can show. Keep points at least
-// `spacing` metres apart, and widen that until no more than `most` are left in all
+// `spacing` metres apart, and widen that until no more than `most` are left in all, or until
+// every line is down to its two ends
 export function thinTrack(lines, spacing, most) {
   for (;;) {
     const out = lines.map((line) => {
@@ -49,7 +50,7 @@ export function thinTrack(lines, spacing, most) {
       kept.push(line.at(-1));
       return kept;
     });
-    if (out.reduce((n, l) => n + l.length, 0) <= most) return out;
+    if (out.reduce((n, l) => n + l.length, 0) <= most || out.every((l) => l.length === 2)) return out;
     spacing *= 1.6;
   }
 }
