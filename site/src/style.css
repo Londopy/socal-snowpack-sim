@@ -200,6 +200,16 @@ h2, legend {
   border-top: 0;
 }
 .marker span { display: inline-block; position: relative; }
+/* a named summit the model does not cover: smaller, lighter, and not a button */
+.marker.extra { pointer-events: none; cursor: default; font-weight: 500; font-size: 12px; padding-bottom: 9px; }
+.marker.extra::after { margin-left: -4px; border-width: 0 4px 6px; opacity: 0.8; }
+.marker.extra small { font-size: 11px; opacity: 0.8; }
+/* nothing can be pointed at to bring its name back, so one with no room for a name is left off */
+.marker.extra.nolabel::after { display: none; }
+/* a closed ski area: a name with the old-run dashes under it, no summit triangle, not a button */
+.marker.ski { pointer-events: none; cursor: default; font-weight: 500; }
+.marker.ski::after { display: none; }
+.marker.ski span { padding-bottom: 2px; border-bottom: 2px dashed #e8590c; }
 .marker span::after {
   content: "";
   position: absolute;
@@ -386,7 +396,6 @@ legend { padding: 0; margin-bottom: 8px; }
 .opt input:checked + .sw { box-shadow: inset 0 0 0 2.5px var(--paper); }
 .opt input:checked ~ .name { font-weight: 600; }
 .opt input:focus-visible + .sw { outline: 2px solid var(--red); outline-offset: 2px; }
-.opt input:disabled ~ * { opacity: 0.45; }
 .opt:hover .name { color: var(--red); }
 .toggle { display: flex; gap: 8px; align-items: center; padding: 3px 0 8px; cursor: pointer; font-size: 14.5px; }
 .toggle input { accent-color: var(--ink); width: 16px; height: 16px; margin: 0 4px 0 1px; }

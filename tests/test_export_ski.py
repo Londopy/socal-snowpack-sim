@@ -18,6 +18,15 @@ def test_abandoned_lifts_are_old_and_the_rest_are_lifts():
     assert es.classify({"aerialway": "rope_tow", "disused": "yes"}) == "old"
 
 
+def test_an_area_is_labelled_in_the_middle_of_its_runs():
+    area = {"runs": [[[34.10, -117.30], [34.20, -117.10]], [[34.16, -117.40], [34.12, -117.20]]]}
+    assert es.label_point(area) == (34.15, -117.25)
+
+
+def test_every_old_area_has_a_label():
+    assert all(area["label"] for area in es.old_areas())
+
+
 def test_old_runs_are_inside_the_region_and_have_at_least_two_points():
     runs = es.old_runs()
     assert runs

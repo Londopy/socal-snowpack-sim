@@ -1,8 +1,9 @@
 {
- "about": "Runs of ski areas that no longer operate, as [latitude, longitude] points. They were traced by eye along the cleared swaths in a current USGS aerial photo, so they are approximate and say nothing of what the runs were called or how hard they were.",
+ "about": "Runs of ski areas that no longer operate, as [latitude, longitude] points. They were traced by eye along the cleared swaths in a current USGS aerial photo, so they are approximate and say nothing of what the runs were called or how hard they were. Each area's label is what the map writes beside it.",
  "areas": [
   {
    "name": "Snow Forest, Big Bear Lake (Lynn Lift Hill)",
+   "label": "Snow Forest, closed early 1990s",
    "runs": [
     [
      [34.23242, -116.91439],
@@ -50,6 +51,7 @@
   },
   {
    "name": "Kratka Ridge (Snowcrest), Angeles Crest Highway",
+   "label": "Kratka Ridge, closed 2001",
    "runs": [
     [
      [34.34744, -117.89882],
