@@ -1,0 +1,450 @@
+import * as THREE from "three";
+import { loadImage, pixels } from "./terrain.js";
+import { stitch } from "./imagery.js";
+
+const WORLD = 2 * Math.PI * 6378137;
+const ELEVATION = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
+// zoom 11 is about as fine as the region sheet itself; 15 is the finest the source goes
+const MIN_Z = 11;
+const MAX_Z = 15;
+const N = 129;
+const SRC = 256;
+const TEX_PX = 512;
+const BASEMAP_MAX_Z = 16;
+const MAX_LOADING = 6;
+const MAX_TEX_LOADING = 4;
+const KEEP = 120;
+const RETRY_MS = 30000;
+const STALE_MS = 1500;
+const TEX_STALE_MS = 10000;
+const TIMEOUT_MS = 20000;
+const TIMED_OUT = new Error("the request timed out");
+const LINES_PER_FRAME = 3;
+
+const EDGES = edges();
+const GRID_INDEX = gridIndex();
+const GRID_UV = gridUv();
+
+function edges() {
+  const top = [];
+  const bottom = [];
+  const left = [];
+  const right = [];
+  for (let k = 0; k < N; k++) {
+    top.push(k);
+    bottom.push((N - 1) * N + k);
+    left.push(k * N);
+    right.push(k * N + N - 1);
+  }
+  return [top, bottom, left, right];
+}
+
+function gridIndex() {
+  const idx = [];
+  for (let j = 0; j < N - 1; j++) {
+    for (let i = 0; i < N - 1; i++) {
+      const a = j * N + i;
+      idx.push(a, a + N, a + 1, a + 1, a + N, a + N + 1);
+    }
+  }
+  EDGES.forEach((edge, e) => {
+    for (let k = 0; k < N - 1; k++) {
+      const s = N * N + e * N + k;
+      idx.push(edge[k], s, edge[k + 1], edge[k + 1], s, s + 1);
+    }
+  });
+  return new Uint16Array(idx);
+}
+
+function gridUv() {
+  const uv = new Float32Array((N * N + 4 * N) * 2);
+  for (let j = 0; j < N; j++) {
+    for (let i = 0; i < N; i++) {
+      uv[(j * N + i) * 2] = i / (N - 1);
+      uv[(j * N + i) * 2 + 1] = j / (N - 1);
+    }
+  }
+  EDGES.forEach((edge, e) => {
+    edge.forEach((v, k) => {
+      const s = N * N + e * N + k;
+      uv[s * 2] = uv[v * 2];
+      uv[s * 2 + 1] = uv[v * 2 + 1];
+    });
+  });
+  return uv;
+}
+
+// terrarium pixels sit at pixel centres; put them on a grid that reaches the tile edges
+function heightGrid(px) {
+  const src = new Float32Array(SRC * SRC);
+  for (let i = 0; i < src.length; i++) src[i] = px[i * 4] * 256 + px[i * 4 + 1] + px[i * 4 + 2] / 256 - 32768;
+  const H = new Float32Array(N * N);
+  let min = Infinity;
+  let max = -Infinity;
+  for (let j = 0; j < N; j++) {
+    const y = Math.min(Math.max((j * SRC) / (N - 1) - 0.5, 0), SRC - 1.001);
+    const y0 = Math.floor(y);
+    const fy = y - y0;
+    for (let i = 0; i < N; i++) {
+      const x = Math.min(Math.max((i * SRC) / (N - 1) - 0.5, 0), SRC - 1.001);
+      const x0 = Math.floor(x);
+      const fx = x - x0;
+      const k = y0 * SRC + x0;
+      const a = src[k] * (1 - fx) + src[k + 1] * fx;
+      const b = src[k + SRC] * (1 - fx) + src[k + SRC + 1] * fx;
+      const h = a * (1 - fy) + b * fy;
+      H[j * N + i] = h;
+      if (h < min) min = h;
+      if (h > max) max = h;
+    }
+  }
+  return { H, min, max };
+}
+
+// the grid plus a skirt hanging off each edge, which hides the small steps between
+// neighbouring tiles and between levels of detail
+function tileGeometry(H, [x0, z0, x1, z1]) {
+  const count = N * N + 4 * N;
+  const pos = new Float32Array(count * 3);
+  const nor = new Float32Array(count * 3);
+  const dx = (x1 - x0) / (N - 1);
+  const dz = (z1 - z0) / (N - 1);
+  for (let j = 0; j < N; j++) {
+    const ju = Math.max(j - 1, 0);
+    const jd = Math.min(j + 1, N - 1);
+    for (let i = 0; i < N; i++) {
+      const il = Math.max(i - 1, 0);
+      const ir = Math.min(i + 1, N - 1);
+      const sx = (H[j * N + ir] - H[j * N + il]) / ((ir - il) * dx);
+      const sz = (H[jd * N + i] - H[ju * N + i]) / ((jd - ju) * dz);
+      const len = Math.hypot(sx, 1, sz);
+      const v = (j * N + i) * 3;
+      pos[v] = x0 + i * dx;
+      pos[v + 1] = H[j * N + i];
+      pos[v + 2] = z0 + j * dz;
+      nor[v] = -sx / len;
+      nor[v + 1] = 1 / len;
+      nor[v + 2] = -sz / len;
+    }
+  }
+  const drop = (x1 - x0) * 0.06;
+  EDGES.forEach((edge, e) => {
+    edge.forEach((v, k) => {
+      const s = (N * N + e * N + k) * 3;
+      pos[s] = pos[v * 3];
+      pos[s + 1] = pos[v * 3 + 1] - drop;
+      pos[s + 2] = pos[v * 3 + 2];
+      nor.copyWithin(s, v * 3, v * 3 + 3);
+    });
+  });
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
+  geo.setAttribute("uv", new THREE.BufferAttribute(GRID_UV, 2));
+  geo.setIndex(new THREE.BufferAttribute(GRID_INDEX, 1));
+  return geo;
+}
+
+// Sharper terrain for the region sheet, loaded as the camera closes in. A quadtree of
+// web-mercator tiles: a tile is swapped for its four children once all four have loaded,
+// and the sheet mesh is masked out wherever tiles are drawn.
+export class Tiles {
+  // report(kind, err) hears of each failed load, and of a later success with err null
+  constructor(scene, place, report) {
+    this.scene = scene;
+    this.report = report;
+    this.half = [place.width / 2, place.depth / 2];
+    this.group = new THREE.Group();
+    scene.scene.add(this.group);
+    this.tiles = new Map();
+    this.drawn = [];
+    this.shown = "";
+    this.layer = null;
+    this.lines = null;
+    this.loading = 0;
+    this.texLoading = 0;
+    this.frustum = new THREE.Frustum();
+    this.box = new THREE.Box3();
+    this.m = new THREE.Matrix4();
+    this.near = new THREE.Vector3();
+    const [x0, y0, x1, y1] = place.bbox;
+    this.k = place.width / (x1 - x0);
+    this.cx = (x0 + x1) / 2;
+    this.cy = (y0 + y1) / 2;
+    this.range = [place.dem.min, place.dem.max];
+    const n = 2 ** MIN_Z / WORLD;
+    this.roots = [];
+    for (let ty = Math.floor((WORLD / 2 - y1) * n); ty <= Math.floor((WORLD / 2 - y0) * n); ty++) {
+      for (let tx = Math.floor((x0 + WORLD / 2) * n); tx <= Math.floor((x1 + WORLD / 2) * n); tx++) this.roots.push([tx, ty]);
+    }
+    const m = 2 ** MAX_Z / WORLD;
+    this.mx0 = Math.floor((x0 + WORLD / 2) * m);
+    this.my0 = Math.floor((WORLD / 2 - y1) * m);
+    this.mw = Math.floor((x1 + WORLD / 2) * m) - this.mx0 + 1;
+    this.mh = Math.floor((WORLD / 2 - y0) * m) - this.my0 + 1;
+    this.mask = new THREE.DataTexture(new Uint8Array(this.mw * this.mh), this.mw, this.mh, THREE.RedFormat);
+    this.mask.unpackAlignment = 1;
+    this.mask.needsUpdate = true;
+    scene.setMask(
+      this.mask,
+      [((x1 - x0) * m) / this.mw, ((y1 - y0) * m) / this.mh],
+      [((x0 + WORLD / 2) * m - this.mx0) / this.mw, ((WORLD / 2 - y1) * m - this.my0) / this.mh],
+    );
+  }
+
+  tile(z, x, y, range) {
+    const key = `${z}/${x}/${y}`;
+    let t = this.tiles.get(key);
+    if (t) return t;
+    const span = WORLD / 2 ** z;
+    const bbox = [x * span - WORLD / 2, WORLD / 2 - (y + 1) * span, (x + 1) * span - WORLD / 2, WORLD / 2 - y * span];
+    const rect = [(bbox[0] - this.cx) * this.k, -(bbox[3] - this.cy) * this.k, (bbox[2] - this.cx) * this.k, -(bbox[1] - this.cy) * this.k];
+    t = { z, x, y, key, bbox, rect, size: rect[2] - rect[0], min: range[0], max: range[1], tex: new Map(), usedAt: 0, drawnAt: 0 };
+    this.tiles.set(key, t);
+    return t;
+  }
+
+  measure(t) {
+    const cam = this.scene.camera.position;
+    this.box.min.set(t.rect[0], t.min * this.exag, t.rect[1]);
+    this.box.max.set(t.rect[2], t.max * this.exag, t.rect[3]);
+    t.dist = this.box.clampPoint(cam, this.near).distanceTo(cam);
+    t.seen = this.frustum.intersectsBox(this.box);
+  }
+
+  // true when the ground under this tile is drawn, by it or by the tiles below it
+  select(t, out) {
+    // a tile off the sheet has nothing to draw, so it never holds its siblings back
+    const [hw, hd] = this.half;
+    if (t.rect[2] <= -hw || t.rect[0] >= hw || t.rect[3] <= -hd || t.rect[1] >= hd) return true;
+    t.usedAt = this.now;
+    this.wanted.push(t);
+    if (!t.mesh) return false;
+    if (t.z < MAX_Z && t.seen && t.dist < t.size * this.split) {
+      const sub = [];
+      let all = true;
+      for (let k = 0; k < 4; k++) {
+        const kid = this.tile(t.z + 1, t.x * 2 + (k & 1), t.y * 2 + (k >> 1), [t.min, t.max]);
+        this.measure(kid);
+        if (!this.select(kid, sub)) all = false;
+      }
+      if (all) {
+        out.push(...sub);
+        return true;
+      }
+    }
+    out.push(t);
+    return true;
+  }
+
+  update() {
+    const cam = this.scene.camera;
+    this.now = performance.now();
+    this.exag = this.scene.uniforms.uExag.value;
+    cam.updateMatrixWorld();
+    this.frustum.setFromProjectionMatrix(this.m.copy(cam.matrixWorld).invert().premultiply(cam.projectionMatrix));
+    // split a tile once it would fill about 512 px, the size of its texture
+    this.split = THREE.MathUtils.clamp(this.scene.canvas.clientHeight / 312, 1.3, 3);
+    this.wanted = [];
+    const out = [];
+    for (const [x, y] of this.roots) {
+      const t = this.tile(MIN_Z, x, y, this.range);
+      this.measure(t);
+      if (t.seen && t.dist < t.size * this.split * 2) this.select(t, out);
+    }
+    this.show(out);
+    this.pump();
+    this.trim();
+  }
+
+  show(out) {
+    const shown = out.map((t) => t.key).join(" ");
+    if (shown !== this.shown) {
+      for (const t of this.drawn) if (t.mesh) t.mesh.visible = false;
+      const data = this.mask.image.data.fill(0);
+      for (const t of out) {
+        t.mesh.visible = true;
+        const s = 2 ** (MAX_Z - t.z);
+        const xa = Math.max(t.x * s - this.mx0, 0);
+        const xb = Math.min((t.x + 1) * s - this.mx0, this.mw);
+        if (xa >= xb) continue;
+        for (let y = Math.max(t.y * s - this.my0, 0); y < Math.min((t.y + 1) * s - this.my0, this.mh); y++) data.fill(255, y * this.mw + xa, y * this.mw + xb);
+      }
+      this.mask.needsUpdate = true;
+      this.drawn = out;
+      this.shown = shown;
+      this.changed?.();
+    }
+    for (const t of out) t.drawnAt = this.now;
+    let budget = LINES_PER_FRAME;
+    for (const t of out) {
+      if (t.lines === this.lines || !t.seen) continue;
+      if (!budget--) break;
+      this.drawLines(t);
+    }
+  }
+
+  // until a tile has its own, the shader drapes the coarser lines and basemap of the sheet over it
+  drawLines(t) {
+    t.lineTex?.dispose();
+    const canvas = this.lines?.draw(t.bbox, TEX_PX);
+    t.lineTex = canvas ? this.scene.finishTexture(new THREE.CanvasTexture(canvas), THREE.NoColorSpace) : null;
+    t.lines = this.lines;
+    this.scene.setTileLines(t.mesh.material, t.lineTex);
+  }
+
+  pump() {
+    for (const t of this.tiles.values()) {
+      if (t.abort && this.now - t.usedAt > STALE_MS) t.abort.abort();
+      if (t.texAbort && this.now - t.drawnAt > STALE_MS) t.texAbort.abort();
+    }
+    const ground = this.wanted.filter((t) => !t.mesh && !t.abort && !(t.failedAt && this.now - t.failedAt < RETRY_MS));
+    ground.sort((a, b) => a.dist - b.dist);
+    for (const t of ground) {
+      if (this.loading >= MAX_LOADING) break;
+      this.loadGround(t);
+    }
+    if (!this.layer) return;
+    const bare = this.drawn.filter((t) => t.seen && !t.tex.has(this.layer) && !t.texAbort && !(t.texFailedAt && this.now - t.texFailedAt < RETRY_MS));
+    bare.sort((a, b) => a.dist - b.dist);
+    for (const t of bare) {
+      if (this.texLoading >= MAX_TEX_LOADING) break;
+      this.loadTexture(t, this.layer);
+    }
+  }
+
+  async loadGround(t) {
+    const ctl = (t.abort = new AbortController());
+    const timer = setTimeout(() => ctl.abort(TIMED_OUT), TIMEOUT_MS);
+    this.loading++;
+    try {
+      const img = await loadImage(ELEVATION.replace("{z}", t.z).replace("{x}", t.x).replace("{y}", t.y), ctl.signal);
+      if (this.disposed || this.tiles.get(t.key) !== t) return;
+      const { H, min, max } = heightGrid(pixels(img));
+      Object.assign(t, { H, min, max });
+      t.mesh = new THREE.Mesh(tileGeometry(H, t.rect), this.scene.tileMaterial());
+      // the shader stretches heights, so the bounds three keeps would cull tiles that are in view
+      t.mesh.frustumCulled = false;
+      t.mesh.visible = false;
+      this.group.add(t.mesh);
+      if (t.failedAt) this.report("terrain", null);
+    } catch (err) {
+      const late = ctl.signal.reason === TIMED_OUT;
+      if (err.name === "AbortError" && !late) return;
+      t.failedAt = performance.now();
+      this.report("terrain", late ? TIMED_OUT : err);
+    } finally {
+      clearTimeout(timer);
+      t.abort = null;
+      this.loading--;
+    }
+  }
+
+  // a basemap with holes in it is treated as failed, so the tile keeps the sheet's until a retry
+  async loadTexture(t, layer) {
+    const ctl = (t.texAbort = new AbortController());
+    const timer = setTimeout(() => ctl.abort(TIMED_OUT), TIMEOUT_MS);
+    this.texLoading++;
+    try {
+      const res = await stitch(layer, t.bbox, Math.min(t.z + 1, BASEMAP_MAX_Z), TEX_PX, TEX_PX, ctl.signal);
+      if (res.missing) throw new Error(`${res.missing} of ${res.total} map tiles did not load`);
+      if (this.disposed || this.tiles.get(t.key) !== t || layer !== this.layer) return;
+      t.tex.set(layer, this.scene.finishTexture(new THREE.CanvasTexture(res.canvas), THREE.SRGBColorSpace));
+      this.scene.setTileTexture(t.mesh.material, t.tex.get(layer));
+      if (t.texFailedAt) this.report(layer, null);
+      t.texFailedAt = 0;
+    } catch (err) {
+      const late = ctl.signal.reason === TIMED_OUT;
+      if (err.name === "AbortError" && !late) return;
+      t.texFailedAt = performance.now();
+      this.report(layer, late ? TIMED_OUT : err);
+    } finally {
+      clearTimeout(timer);
+      t.texAbort = null;
+      this.texLoading--;
+    }
+  }
+
+  dropTextures(t) {
+    for (const tex of t.tex.values()) tex.dispose();
+    t.tex.clear();
+    t.lineTex?.dispose();
+    t.lineTex = null;
+    // not the same as "no lines", so the lines are drawn again if the tile comes back
+    t.lines = undefined;
+    if (!t.mesh) return;
+    this.scene.setTileTexture(t.mesh.material, null);
+    this.scene.setTileLines(t.mesh.material, null);
+  }
+
+  // "imagery", "topo" or null for layers drawn from the terrain alone
+  setLayer(layer) {
+    if (layer === this.layer) return;
+    this.layer = layer;
+    for (const t of this.tiles.values()) {
+      t.texAbort?.abort();
+      t.texFailedAt = 0;
+      for (const tex of t.tex.values()) tex.dispose();
+      t.tex.clear();
+      if (t.mesh) this.scene.setTileTexture(t.mesh.material, null);
+    }
+  }
+
+  // an object with draw(bbox, px), or null to take the lines off
+  setLines(lines) {
+    this.lines = lines;
+  }
+
+  // ground height from the finest tile drawn here, null where the sheet mesh shows
+  heightAt(x, z) {
+    const mx = x / this.k + this.cx;
+    const my = this.cy - z / this.k;
+    for (let zoom = MAX_Z; zoom >= MIN_Z; zoom--) {
+      const n = 2 ** zoom / WORLD;
+      const fx = (mx + WORLD / 2) * n;
+      const fy = (WORLD / 2 - my) * n;
+      const t = this.tiles.get(`${zoom}/${Math.floor(fx)}/${Math.floor(fy)}`);
+      if (!t?.mesh?.visible) continue;
+      const u = Math.min((fx - t.x) * (N - 1), N - 1.001);
+      const v = Math.min((fy - t.y) * (N - 1), N - 1.001);
+      const i = Math.floor(u);
+      const j = Math.floor(v);
+      const a = t.H[j * N + i] * (1 - (u - i)) + t.H[j * N + i + 1] * (u - i);
+      const b = t.H[(j + 1) * N + i] * (1 - (u - i)) + t.H[(j + 1) * N + i + 1] * (u - i);
+      return a * (1 - (v - j)) + b * (v - j);
+    }
+    return null;
+  }
+
+  release(t) {
+    t.abort?.abort();
+    t.texAbort?.abort();
+    this.dropTextures(t);
+    if (t.mesh) {
+      this.group.remove(t.mesh);
+      t.mesh.geometry.dispose();
+      t.mesh.material.dispose();
+    }
+    this.tiles.delete(t.key);
+  }
+
+  // anything not touched lately has no drawn tile under it, so it can go, oldest first.
+  // Textures are the bulk of a tile, so they go sooner, once it has been off screen a while
+  trim() {
+    for (const t of this.tiles.values()) {
+      if (!t.texAbort && this.now - t.drawnAt > TEX_STALE_MS && (t.tex.size || t.lineTex)) this.dropTextures(t);
+    }
+    const idle = [...this.tiles.values()].filter((t) => this.now - t.usedAt > STALE_MS);
+    for (const t of idle) if (!t.mesh && !t.abort && t.z > MIN_Z) this.tiles.delete(t.key);
+    const loaded = idle.filter((t) => t.mesh).sort((a, b) => a.usedAt - b.usedAt);
+    for (const t of loaded.slice(0, Math.max(this.group.children.length - KEEP, 0))) this.release(t);
+  }
+
+  dispose() {
+    this.disposed = true;
+    for (const t of [...this.tiles.values()]) this.release(t);
+    this.scene.scene.remove(this.group);
+    this.scene.setMask(null);
+    this.mask.dispose();
+  }
+}

@@ -3,10 +3,11 @@ import * as THREE from "three";
 export async function loadImage(url, signal) {
   const res = await fetch(url, { signal });
   if (!res.ok) throw new Error(`${url} answered ${res.status}`);
-  return createImageBitmap(await res.blob());
+  // elevation is packed into the colour channels, so the decoder must leave them alone
+  return createImageBitmap(await res.blob(), { colorSpaceConversion: "none", premultiplyAlpha: "none" });
 }
 
-function pixels(img) {
+export function pixels(img) {
   const c = new OffscreenCanvas(img.width, img.height);
   const ctx = c.getContext("2d", { willReadFrequently: true });
   ctx.drawImage(img, 0, 0);
