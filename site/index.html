@@ -9,10 +9,25 @@
       content="Real USGS terrain for 34 Southern California ski-touring peaks with simulated winters played back day by day. A learning tool, not an avalanche forecast."
     />
     <meta name="color-scheme" content="light dark" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="SoCal Snowpack Sim" />
+    <meta property="og:description" content="Real USGS terrain for 34 Southern California ski-touring peaks with simulated winters played back day by day. A learning tool, not an avalanche forecast." />
+    <meta property="og:url" content="https://londo.me/socal-snowpack-sim/" />
+    <meta property="og:image" content="https://londo.me/socal-snowpack-sim/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="SoCal Snowpack Sim: Mt. Baldy in 3D with simulated snow, hatched where the model flags storm slab and dotted for wet snow. Not an avalanche forecast." />
+    <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   </head>
   <body>
     <div class="sheet" id="sheet">
+      <aside class="notice" id="closure" hidden aria-label="Mt. Baldy closure">
+        <p><b>Mt. Baldy area closed</b> Dec 1, 2026 to Apr 30, 2027, on trail or off, by Forest Order 05-01-26-15. It can lift early: check the
+          <a href="https://www.fs.usda.gov/r05/angeles/alerts/mt-baldy-conditions">Forest Service alert page</a>. See the
+          <a href="https://londo.me/baldy-closure-routes/">peaks and routes that stay outside it</a>.</p>
+        <button type="button" id="closure-hide">Hide</button>
+      </aside>
       <header class="title">
         <h1 id="sheet-title">SoCal Snowpack Sim</h1>
         <p class="sub" id="sheet-sub">34 ski-touring peaks in the San Gabriel, San Bernardino and San Jacinto Mountains. Real terrain, simulated winters. Pick a peak to fly in, or zoom in anywhere.</p>
@@ -32,14 +47,19 @@
       <main class="frame" id="frame">
         <canvas id="map" aria-label="3D terrain"></canvas>
         <div class="markers" id="markers"></div>
-        <div class="compass" aria-hidden="true">
-          <svg viewBox="-20 -20 40 40" id="north"><path d="M0 -15 L6 8 L0 3 L-6 8 Z" /><text y="-17">N</text></svg>
+        <div class="mapctl" id="mapctl">
+          <button type="button" class="compass" id="view-north" aria-label="Turn the map north up" title="North up">
+            <svg viewBox="-20 -20 40 40" id="north" aria-hidden="true"><path d="M0 -15 L6 8 L0 3 L-6 8 Z" /><text y="-17">N</text></svg>
+          </button>
+          <button type="button" id="view-tilt"></button>
+          <button type="button" id="view-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2 H9 V7 H14 V9 H9 V14 H7 V9 H2 V7 H7 Z" /></svg></button>
+          <button type="button" id="view-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7 H14 V9 H2 Z" /></svg></button>
         </div>
         <div class="scale" id="scale" aria-hidden="true"><div class="bar"></div><span id="scale-label"></span></div>
         <p class="sheet-note" id="sheet-note">34 peaks &middot; 3 ranges</p>
         <p class="status" id="status" role="status" aria-live="polite"></p>
         <div class="slide-ctl" id="slide-ctl" hidden><button type="button" id="slide-play">Play</button></div>
-        <div class="clock" id="clock" hidden>
+        <div class="clock" id="clock">
           <button type="button" class="clock-toggle" id="clock-toggle" aria-pressed="false">Day clock</button>
           <div class="clock-body" id="clock-body" hidden>
             <button type="button" class="clock-play" id="clock-play" aria-label="Run the clock"><svg viewBox="0 0 16 16"><path id="clock-icon" d="M4 2 L13 8 L4 14 Z" /></svg></button>
@@ -69,6 +89,18 @@
             <div class="lines">
               <label class="toggle" title="Highways, mountain roads and 4WD roads from the USGS National Map"><input type="checkbox" id="roads" /> Roads <i class="k-road" aria-hidden="true"></i></label>
               <label class="toggle" title="Trails from the USGS National Map"><input type="checkbox" id="trails" /> Trails <i class="k-trail" aria-hidden="true"></i></label>
+              <label class="toggle" id="routes-toggle" hidden title="Routes that stay outside the Mt. Baldy closure, most traced by computer on a lidar model. Not GPS tracks and not for navigation"><input type="checkbox" id="routes" /> Routes <i class="k-route" aria-hidden="true"></i></label>
+            </div>
+            <div class="route-note" id="route-note" hidden>
+              <h3>These lines are not GPS tracks</h3>
+              <ul>
+                <li>Every leg marked traced or schematic on the maps was drawn by a computer along ridges and valleys on USGS lidar elevation data at about 4 m pixels. The terrain is sharp; the line choice is still a computer's guess. That covers routes 2, 3, 4, 5, 7, 8, 10 and 11, plus the short summit spurs on 6 and 9. Those lines can be off by tens of meters and can run across cliffs, cornices and avalanche paths.</li>
+                <li>Route 3 (Fish Fork) is schematic only. It shows roughly where the route goes, nothing more.</li>
+                <li>The closure area is my approximation. It leaves out the ski area carve-out and the strip along Mt. Baldy Road. The official Exhibit B map is the authority.</li>
+                <li>On a GPS screen a guessed line looks exactly as trustworthy as a real trail. Use these to plan at home, not to follow in the field.</li>
+              </ul>
+              <p><i class="k-route" aria-hidden="true"></i> routes that stay outside the closure &nbsp; <i class="k-closure" aria-hidden="true"></i> closure area. The routes are numbered on the maps at
+                <a href="https://londo.me/baldy-closure-routes/">Mt. Baldy closure routes</a>.</p>
             </div>
           </fieldset>
           <fieldset>

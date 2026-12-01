@@ -58,12 +58,42 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
   height: 100dvh;
   display: grid;
   grid-template-columns: 236px minmax(0, 1fr) 286px;
-  grid-template-rows: auto minmax(0, 1fr) auto;
+  grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
+    "notice notice notice"
     "title title title"
     "index frame legend"
     "index strip strip";
 }
+
+/* a closure notice has to read the same in both themes, so its colours are fixed */
+.notice {
+  grid-area: notice;
+  order: -1;
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 7px 28px;
+  background: #b23c25;
+  color: #fff;
+  font-size: 14px;
+}
+.notice p { margin: 0; max-width: 120ch; }
+.notice a { text-decoration-color: #fff; }
+.notice a:hover { color: #fff; text-decoration-thickness: 2px; }
+.notice :focus-visible { outline-color: #fff; }
+.notice button {
+  flex: none;
+  border: 1.5px solid #fff;
+  background: transparent;
+  padding: 3px 10px 2px;
+  font: 600 13px var(--cond);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.notice button:hover { background: #fff; color: #b23c25; }
 
 .title {
   grid-area: title;
@@ -185,7 +215,26 @@ h2, legend {
 .marker:hover, .marker.hover, .marker[aria-current="true"] { color: #b23c25; z-index: 2; }
 .marker:hover::after, .marker.hover::after, .marker[aria-current="true"]::after { border-bottom-color: #b23c25; }
 
-.compass { position: absolute; left: 12px; top: 12px; width: 48px; height: 48px; padding: 4px; background: var(--paper); border-radius: 50%; }
+.mapctl { position: absolute; left: 12px; top: 12px; width: 48px; display: grid; justify-items: center; gap: 6px; }
+.compass { width: 48px; height: 48px; padding: 4px; border: 0; background: var(--paper); border-radius: 50%; cursor: pointer; }
+.compass:hover path, .compass:hover text { fill: var(--red); }
+.mapctl button:not(.compass) {
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 1.5px solid var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font: 600 13px var(--cond);
+  letter-spacing: 0.06em;
+  cursor: pointer;
+}
+.mapctl button:not(.compass):hover { background: var(--ink); color: var(--paper); }
+.mapctl button:not(.compass) svg { width: 14px; height: 14px; }
+.mapctl button:not(.compass) path { fill: currentColor; }
+#view-in { margin-bottom: -7.5px; }
 .compass svg { width: 40px; height: 40px; overflow: visible; }
 .compass path { fill: var(--ink); }
 .compass text { font: 600 11px var(--cond); text-anchor: middle; fill: var(--ink); }
@@ -289,7 +338,8 @@ h2, legend {
 .clock-toggle::before { content: ""; display: inline-block; width: 10px; height: 10px; border: 1.5px solid var(--ink); margin-right: 8px; vertical-align: -1px; }
 .clock-toggle[aria-pressed="true"]::before { background: var(--ink); box-shadow: inset 0 0 0 2px var(--paper); }
 .clock-body { display: grid; grid-template-columns: auto auto 1fr; gap: 6px 8px; align-items: center; padding: 0 10px 8px; }
-.clock-body p { grid-column: 1 / -1; margin: 0; color: var(--ink-2); }
+.clock-body p { grid-column: 1 / -1; margin: 0; color: var(--ink-2); display: none; }
+.clock.thaw .clock-body p { display: block; }
 .clock-play { width: 28px; height: 28px; border: 1.5px solid var(--ink); background: none; display: grid; place-items: center; cursor: pointer; }
 .clock-play svg { width: 12px; height: 12px; }
 .clock-play path { fill: var(--ink); }
@@ -336,6 +386,14 @@ legend { padding: 0; margin-bottom: 8px; }
 /* the map draws these the same in light and dark, so the samples keep the map's own colours */
 .k-road { height: 2px; background: #2b2a33; box-shadow: 0 0 0 1.5px #f4f1e6; }
 .k-trail { border-top: 2px dashed #b23c25; }
+.k-route { border-top: 3px dotted #c2189a; }
+.k-closure { border-top: 2px solid #c2189a; }
+.route-note { margin-top: 10px; padding: 9px 11px 8px; border: 1.5px solid var(--ink); font-size: 12.5px; line-height: 1.4; }
+.route-note h3 { font: 600 13px var(--cond); letter-spacing: 0.08em; text-transform: uppercase; }
+.route-note ul { margin: 6px 0; padding-left: 16px; }
+.route-note li + li { margin-top: 5px; }
+.route-note p { margin: 0; color: var(--ink-2); }
+.route-note i { display: inline-block; width: 22px; vertical-align: middle; }
 
 .roses h2 { margin-bottom: 8px; }
 .rose-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }
@@ -574,7 +632,7 @@ table.peaks tbody tr:hover { background: var(--red-soft); }
   .sheet[data-tab="index"] .index > h2 { display: none; }
   .dayline { font-size: 13.5px; flex-direction: column; gap: 2px; }
   #dayline { white-space: normal; }
-  .clock { left: auto; right: 10px; top: 38px; bottom: auto; width: min(250px, calc(100% - 70px)); }
+  .clock { left: auto; right: 10px; top: 48px; bottom: auto; width: min(250px, calc(100% - 70px)); }
   .scale { bottom: 80px; }
   .slide-ctl { bottom: 116px; }
   .exag { bottom: 80px; }
