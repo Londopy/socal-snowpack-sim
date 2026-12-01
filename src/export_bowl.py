@@ -17,8 +17,8 @@ from collections import deque
 import numpy as np
 from PIL import Image
 
-import model
 from export_site import HILLSHADE_URL, merc, terrarium_png
+from socal_snowpack.grid import ASP_NAMES, BAND_EDGES_M, BAND_NAMES
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "site", "public", "data", "bowl")
@@ -111,8 +111,8 @@ def main():
 
     zone, slope, aspect = release_zone(z, res)
     # each block carries the model cell (aspect, elevation band) its slope falls in
-    asp_i = np.round(aspect / 45).astype(int) % len(model.ASP_NAMES)
-    band_i = np.clip(np.digitize(z, model.BAND_EDGES_M) - 1, 0, len(model.BAND_NAMES) - 1)
+    asp_i = np.round(aspect / 45).astype(int) % len(ASP_NAMES)
+    band_i = np.clip(np.digitize(z, BAND_EDGES_M) - 1, 0, len(BAND_NAMES) - 1)
     blocks = [[int(i), int(j), int(asp_i[i, j]), int(band_i[i, j])] for i, j in zip(*np.nonzero(zone))
               if i % BLOCK_STRIDE == 0 and j % BLOCK_STRIDE == 0]
     cells = {}
