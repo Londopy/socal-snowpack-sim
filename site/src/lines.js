@@ -1,53 +1,73 @@
-// Trails and roads from data/lines.json, drawn into canvases that the terrain shader drapes
-// over the ground. Roads go in the red channel, trails in green and the pale casing under
-// roads in blue, so the shader can colour them and switch each on or off without a redraw.
+// Trails, roads and routes for the terrain shader to drape over the ground. A canvas does not
+// hold the lines as drawn: each colour channel holds how near the closest line of its kind is,
+// 1 on the line falling to 0 a few pixels away. The shader turns that into a line of the same
+// width on screen however far the canvas is stretched or shrunk, and can switch each kind on
+// or off without a redraw. Roads are in red, trails in green, routes and the closure in blue.
 const BUCKET_M = 8000;
 
-// width and casing in canvas pixels, and the dash pattern
+// pixels over which a channel falls from 1 on a line to 0; the shader has the same number
+export const REACH_PX = 6;
+// each line is stroked this many times, widest first, and the strokes add up to the fall-off.
+// Their widths are squared steps, so the narrow ones crowd the line and it stays sharp when
+// the canvas is stretched
+const STEPS = 6;
+
+// the channel each class goes in, and its dash pattern in canvas pixels
 const STYLE = {
-  highway: { width: 2.6, casing: 4.8 },
-  road: { width: 1.5, casing: 3.3 },
-  track: { width: 1.2, casing: 2.8, dash: [5, 3] },
-  trail: { width: 1.5, dash: [4, 2.5] },
+  highway: { channel: "#f00" },
+  road: { channel: "#f00" },
+  track: { channel: "#f00", dash: [5, 3] },
+  trail: { channel: "#0f0", dash: [4, 2.5] },
+  // short marks well apart, so a route never reads as a trail
+  route: { channel: "#00f", dash: [2.5, 5] },
+  closure: { channel: "#00f" },
 };
 
 export class Lines {
-  constructor(data) {
-    this.origin = data.origin;
-    this.classes = data.classes;
+  // each set is a packed file: its origin, step, class names and lines
+  constructor(sets) {
+    this.origin = sets[0].origin;
     this.buckets = new Map();
-    this.lines = data.lines.map((raw, id) => {
-      const pts = new Float32Array(raw.length - 1);
-      let x = 0;
-      let y = 0;
-      let x0 = Infinity;
-      let y0 = Infinity;
-      let x1 = -Infinity;
-      let y1 = -Infinity;
-      for (let i = 1; i < raw.length; i += 2) {
-        x += raw[i] * data.step;
-        y += raw[i + 1] * data.step;
-        pts[i - 1] = x;
-        pts[i] = y;
-        x0 = Math.min(x0, x);
-        y0 = Math.min(y0, y);
-        x1 = Math.max(x1, x);
-        y1 = Math.max(y1, y);
-      }
-      for (let by = Math.floor(y0 / BUCKET_M); by <= Math.floor(y1 / BUCKET_M); by++) {
-        for (let bx = Math.floor(x0 / BUCKET_M); bx <= Math.floor(x1 / BUCKET_M); bx++) {
-          const key = `${bx},${by}`;
-          if (!this.buckets.has(key)) this.buckets.set(key, []);
-          this.buckets.get(key).push(id);
-        }
-      }
-      return { cls: this.classes[raw[0]], pts, box: [x0, y0, x1, y1] };
-    });
+    this.lines = [];
+    for (const set of sets) {
+      // metres from the first set's origin to this one's, east and south
+      const east = set.origin[0] - this.origin[0];
+      const south = this.origin[1] - set.origin[1];
+      for (const raw of set.lines) this.add(set.classes[raw[0]], raw, set.step, east, south);
+    }
   }
 
-  // the lines crossing a web-mercator bbox, or null if there are none. Widths are in canvas
-  // pixels times `scale`, for sheets that are shown much smaller than their canvas
-  draw(bbox, width, height = width, scale = 1) {
+  add(cls, raw, step, east, south) {
+    const pts = new Float32Array(raw.length - 1);
+    let x = east;
+    let y = south;
+    let x0 = Infinity;
+    let y0 = Infinity;
+    let x1 = -Infinity;
+    let y1 = -Infinity;
+    for (let i = 1; i < raw.length; i += 2) {
+      x += raw[i] * step;
+      y += raw[i + 1] * step;
+      pts[i - 1] = x;
+      pts[i] = y;
+      x0 = Math.min(x0, x);
+      y0 = Math.min(y0, y);
+      x1 = Math.max(x1, x);
+      y1 = Math.max(y1, y);
+    }
+    const id = this.lines.length;
+    for (let by = Math.floor(y0 / BUCKET_M); by <= Math.floor(y1 / BUCKET_M); by++) {
+      for (let bx = Math.floor(x0 / BUCKET_M); bx <= Math.floor(x1 / BUCKET_M); bx++) {
+        const key = `${bx},${by}`;
+        if (!this.buckets.has(key)) this.buckets.set(key, []);
+        this.buckets.get(key).push(id);
+      }
+    }
+    this.lines.push({ cls, pts, box: [x0, y0, x1, y1] });
+  }
+
+  // the lines crossing a web-mercator bbox, or null if there are none
+  draw(bbox, width, height = width) {
     // metres east and south of the origin, as the lines are stored
     const west = bbox[0] - this.origin[0];
     const north = this.origin[1] - bbox[3];
@@ -55,7 +75,7 @@ export class Lines {
     const south = this.origin[1] - bbox[1];
     const kx = width / (east - west);
     const ky = height / (south - north);
-    const pad = (6 * scale) / kx;
+    const pad = REACH_PX / kx;
     const found = new Set();
     for (let by = Math.floor((north - pad) / BUCKET_M); by <= Math.floor((south + pad) / BUCKET_M); by++) {
       for (let bx = Math.floor((west - pad) / BUCKET_M); bx <= Math.floor((east + pad) / BUCKET_M); bx++) {
@@ -73,29 +93,25 @@ export class Lines {
     ctx.fillStyle = "#000";
     ctx.fillRect(0, 0, width, height);
     ctx.globalCompositeOperation = "lighter";
+    ctx.globalAlpha = 1 / STEPS;
     ctx.lineJoin = "round";
-    for (const cls of this.classes) {
-      const style = STYLE[cls];
-      ctx.beginPath();
+    for (const [cls, style] of Object.entries(STYLE)) {
+      const path = new Path2D();
       for (const id of found) {
         const line = this.lines[id];
         if (line.cls !== cls) continue;
         const p = line.pts;
-        ctx.moveTo((p[0] - west) * kx, (p[1] - north) * ky);
-        for (let i = 2; i < p.length; i += 2) ctx.lineTo((p[i] - west) * kx, (p[i + 1] - north) * ky);
+        path.moveTo((p[0] - west) * kx, (p[1] - north) * ky);
+        for (let i = 2; i < p.length; i += 2) path.lineTo((p[i] - west) * kx, (p[i + 1] - north) * ky);
       }
-      ctx.lineCap = "round";
-      if (style.casing) {
-        ctx.setLineDash([]);
-        ctx.strokeStyle = "#00f";
-        ctx.lineWidth = style.casing * scale;
-        ctx.stroke();
+      ctx.strokeStyle = style.channel;
+      ctx.setLineDash(style.dash || []);
+      // a dash must end square: a round end would spread into the gap and close it
+      ctx.lineCap = style.dash ? "butt" : "round";
+      for (let k = STEPS; k > 0; k--) {
+        ctx.lineWidth = 2 * REACH_PX * (k / STEPS) ** 2;
+        ctx.stroke(path);
       }
-      ctx.setLineDash((style.dash || []).map((d) => d * scale));
-      if (style.dash) ctx.lineCap = "butt";
-      ctx.strokeStyle = cls === "trail" ? "#0f0" : "#f00";
-      ctx.lineWidth = style.width * scale;
-      ctx.stroke();
     }
     return canvas;
   }

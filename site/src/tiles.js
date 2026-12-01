@@ -4,7 +4,8 @@ import { stitch } from "./imagery.js";
 
 const WORLD = 2 * Math.PI * 6378137;
 const ELEVATION = "https://s3.amazonaws.com/elevation-tiles-prod/terrarium/{z}/{x}/{y}.png";
-// zoom 11 is about as fine as the region sheet itself; 15 is the finest the source goes
+// zoom 11 is about as fine as the region sheet itself and 15 is the finest the source goes.
+// One level below that is baked into the site for a few areas
 const MIN_Z = 11;
 const MAX_Z = 15;
 const N = 129;
@@ -149,10 +150,13 @@ function tileGeometry(H, [x0, z0, x1, z1]) {
 // web-mercator tiles: a tile is swapped for its four children once all four have loaded,
 // and the sheet mesh is masked out wherever tiles are drawn.
 export class Tiles {
-  // report(kind, err) hears of each failed load, and of a later success with err null
-  constructor(scene, place, report) {
+  // report(kind, err) hears of each failed load, and of a later success with err null.
+  // baked.parents holds the keys of zoom-15 tiles whose children are in the site's own data,
+  // and baked.url(tile, ending) says where
+  constructor(scene, place, report, baked) {
     this.scene = scene;
     this.report = report;
+    this.baked = baked;
     this.half = [place.width / 2, place.depth / 2];
     this.group = new THREE.Group();
     scene.scene.add(this.group);
@@ -172,7 +176,11 @@ export class Tiles {
     this.cx = (x0 + x1) / 2;
     this.cy = (y0 + y1) / 2;
     this.range = [place.dem.min, place.dem.max];
-    const n = 2 ** MIN_Z / WORLD;
+    // tiles coarser than the sheet itself would only make it worse
+    const cell = place.width / (place.dem.width - 1);
+    this.minZ = MIN_Z;
+    while (this.minZ < MAX_Z && (WORLD / 2 ** this.minZ) * this.k > cell * (N - 1)) this.minZ++;
+    const n = 2 ** this.minZ / WORLD;
     this.roots = [];
     for (let ty = Math.floor((WORLD / 2 - y1) * n); ty <= Math.floor((WORLD / 2 - y0) * n); ty++) {
       for (let tx = Math.floor((x0 + WORLD / 2) * n); tx <= Math.floor((x1 + WORLD / 2) * n); tx++) this.roots.push([tx, ty]);
@@ -220,7 +228,7 @@ export class Tiles {
     t.usedAt = this.now;
     this.wanted.push(t);
     if (!t.mesh) return false;
-    if (t.z < MAX_Z && t.seen && t.dist < t.size * this.split) {
+    if ((t.z < MAX_Z || this.baked.parents.has(t.key)) && t.seen && t.dist < t.size * this.split) {
       const sub = [];
       let all = true;
       for (let k = 0; k < 4; k++) {
@@ -248,7 +256,7 @@ export class Tiles {
     this.wanted = [];
     const out = [];
     for (const [x, y] of this.roots) {
-      const t = this.tile(MIN_Z, x, y, this.range);
+      const t = this.tile(this.minZ, x, y, this.range);
       this.measure(t);
       if (t.seen && t.dist < t.size * this.split * 2) this.select(t, out);
     }
@@ -264,11 +272,12 @@ export class Tiles {
       const data = this.mask.image.data.fill(0);
       for (const t of out) {
         t.mesh.visible = true;
+        // the mask has one cell per zoom-15 tile; baked tiles come in fours that fill one between them
         const s = 2 ** (MAX_Z - t.z);
-        const xa = Math.max(t.x * s - this.mx0, 0);
-        const xb = Math.min((t.x + 1) * s - this.mx0, this.mw);
+        const xa = Math.max(Math.floor(t.x * s) - this.mx0, 0);
+        const xb = Math.min(Math.ceil((t.x + 1) * s) - this.mx0, this.mw);
         if (xa >= xb) continue;
-        for (let y = Math.max(t.y * s - this.my0, 0); y < Math.min((t.y + 1) * s - this.my0, this.mh); y++) data.fill(255, y * this.mw + xa, y * this.mw + xb);
+        for (let y = Math.max(Math.floor(t.y * s) - this.my0, 0); y < Math.min(Math.ceil((t.y + 1) * s) - this.my0, this.mh); y++) data.fill(255, y * this.mw + xa, y * this.mw + xb);
       }
       this.mask.needsUpdate = true;
       this.drawn = out;
@@ -304,8 +313,7 @@ export class Tiles {
       if (this.loading >= MAX_LOADING) break;
       this.loadGround(t);
     }
-    if (!this.layer) return;
-    const bare = this.drawn.filter((t) => t.seen && !t.tex.has(this.layer) && !t.texAbort && !(t.texFailedAt && this.now - t.texFailedAt < RETRY_MS));
+    const bare = this.drawn.filter((t) => t.seen && this.own(t) && !t.tex.has(this.layer) && !t.texAbort && !(t.texFailedAt && this.now - t.texFailedAt < RETRY_MS));
     bare.sort((a, b) => a.dist - b.dist);
     for (const t of bare) {
       if (this.texLoading >= MAX_TEX_LOADING) break;
@@ -318,7 +326,8 @@ export class Tiles {
     const timer = setTimeout(() => ctl.abort(TIMED_OUT), TIMEOUT_MS);
     this.loading++;
     try {
-      const img = await loadImage(ELEVATION.replace("{z}", t.z).replace("{x}", t.x).replace("{y}", t.y), ctl.signal);
+      const url = t.z > MAX_Z ? this.baked.url(t, ".png") : ELEVATION.replace("{z}", t.z).replace("{x}", t.x).replace("{y}", t.y);
+      const img = await loadImage(url, ctl.signal);
       if (this.disposed || this.tiles.get(t.key) !== t) return;
       const { H, min, max } = heightGrid(pixels(img));
       Object.assign(t, { H, min, max });
@@ -340,17 +349,35 @@ export class Tiles {
     }
   }
 
+  // what a tile draws of its own for the layer in view: a basemap, or for a baked tile on the
+  // relief and lidar layers its lidar hillshade. Nothing for layers made from the terrain alone
+  own(t) {
+    if (this.layer === "imagery" || this.layer === "topo") return this.layer;
+    return t.z > MAX_Z && (this.layer === "relief" || this.layer === "lidar") ? "shade" : null;
+  }
+
   // a basemap with holes in it is treated as failed, so the tile keeps the sheet's until a retry
   async loadTexture(t, layer) {
+    const kind = this.own(t);
     const ctl = (t.texAbort = new AbortController());
     const timer = setTimeout(() => ctl.abort(TIMED_OUT), TIMEOUT_MS);
     this.texLoading++;
     try {
-      const res = await stitch(layer, t.bbox, Math.min(t.z + 1, BASEMAP_MAX_Z), TEX_PX, TEX_PX, ctl.signal);
-      if (res.missing) throw new Error(`${res.missing} of ${res.total} map tiles did not load`);
-      if (this.disposed || this.tiles.get(t.key) !== t || layer !== this.layer) return;
-      t.tex.set(layer, this.scene.finishTexture(new THREE.CanvasTexture(res.canvas), THREE.SRGBColorSpace));
-      this.scene.setTileTexture(t.mesh.material, t.tex.get(layer));
+      let tex;
+      if (t.z > MAX_Z && kind !== "topo") {
+        const img = await loadImage(this.baked.url(t, kind === "shade" ? "_s.jpg" : ".jpg"), ctl.signal);
+        tex = this.scene.finishTexture(new THREE.Texture(img), kind === "shade" ? THREE.NoColorSpace : THREE.SRGBColorSpace);
+      } else {
+        const res = await stitch(layer, t.bbox, Math.min(t.z + 1, BASEMAP_MAX_Z), TEX_PX, TEX_PX, ctl.signal);
+        if (res.missing) throw new Error(`${res.missing} of ${res.total} map tiles did not load`);
+        tex = this.scene.finishTexture(new THREE.CanvasTexture(res.canvas), THREE.SRGBColorSpace);
+      }
+      if (this.disposed || this.tiles.get(t.key) !== t || layer !== this.layer) {
+        tex.dispose();
+        return;
+      }
+      t.tex.set(layer, tex);
+      this.scene.setTileTexture(t.mesh.material, tex);
       if (t.texFailedAt) this.report(layer, null);
       t.texFailedAt = 0;
     } catch (err) {
@@ -377,7 +404,6 @@ export class Tiles {
     this.scene.setTileLines(t.mesh.material, null);
   }
 
-  // "imagery", "topo" or null for layers drawn from the terrain alone
   setLayer(layer) {
     if (layer === this.layer) return;
     this.layer = layer;
@@ -399,7 +425,7 @@ export class Tiles {
   heightAt(x, z) {
     const mx = x / this.k + this.cx;
     const my = this.cy - z / this.k;
-    for (let zoom = MAX_Z; zoom >= MIN_Z; zoom--) {
+    for (let zoom = MAX_Z + 1; zoom >= this.minZ; zoom--) {
       const n = 2 ** zoom / WORLD;
       const fx = (mx + WORLD / 2) * n;
       const fy = (WORLD / 2 - my) * n;
@@ -435,7 +461,7 @@ export class Tiles {
       if (!t.texAbort && this.now - t.drawnAt > TEX_STALE_MS && (t.tex.size || t.lineTex)) this.dropTextures(t);
     }
     const idle = [...this.tiles.values()].filter((t) => this.now - t.usedAt > STALE_MS);
-    for (const t of idle) if (!t.mesh && !t.abort && t.z > MIN_Z) this.tiles.delete(t.key);
+    for (const t of idle) if (!t.mesh && !t.abort && t.z > this.minZ) this.tiles.delete(t.key);
     const loaded = idle.filter((t) => t.mesh).sort((a, b) => a.usedAt - b.usedAt);
     for (const t of loaded.slice(0, Math.max(this.group.children.length - KEEP, 0))) this.release(t);
   }

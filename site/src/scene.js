@@ -66,7 +66,8 @@ export class Scene {
       uTileTex: { value: blank },
       uTileLines: { value: noLines },
       uLines: { value: noLines },
-      uShow: { value: new THREE.Vector2(0, 0) },
+      uShow: { value: new THREE.Vector3(0, 0, 0) },
+      uRoute: { value: new THREE.Color("#c2189a") },
       uRoad: { value: new THREE.Color("#2b2a33") },
       uTrail: { value: new THREE.Color("#b23c25") },
       uCase: { value: new THREE.Color("#f4f1e6") },
@@ -75,6 +76,8 @@ export class Scene {
       uMaskScale: { value: new THREE.Vector2(1, 1) },
       uMaskOffset: { value: new THREE.Vector2(0, 0) },
       uSheet: { value: new THREE.Vector4() },
+      uHeights: { value: blank },
+      uTop: { value: 0 },
     };
     this.fogMin = 0;
     this.mapSun = sun;
@@ -134,6 +137,17 @@ export class Scene {
     }
     this.uniforms.uExag.value = exag;
     this.uniforms.uSheet.value.set(-widthM / 2, -depthM / 2, widthM / 2, depthM / 2);
+    // full floats where the browser can blend between them. Half floats, which every browser
+    // can blend, only hold these heights to 2 m, enough to band a low sun's shadows
+    this.heights?.dispose();
+    this.heights = this.renderer.extensions.has("OES_texture_float_linear")
+      ? new THREE.DataTexture(dem.heights, dem.width, dem.height, THREE.RedFormat, THREE.FloatType)
+      : new THREE.DataTexture(Uint16Array.from(dem.heights, THREE.DataUtils.toHalfFloat), dem.width, dem.height, THREE.RedFormat, THREE.HalfFloatType);
+    this.heights.magFilter = this.heights.minFilter = THREE.LinearFilter;
+    this.heights.unpackAlignment = 1;
+    this.heights.needsUpdate = true;
+    this.uniforms.uHeights.value = this.heights;
+    this.uniforms.uTop.value = dem.max;
     this.mesh = new THREE.Mesh(terrainGeometry(dem, widthM, depthM), this.material);
     this.skirt = new THREE.Mesh(skirtGeometry(dem, widthM, depthM), this.skirtMaterial);
     this.scene.add(this.mesh, this.skirt);
@@ -157,8 +171,8 @@ export class Scene {
     this.uniforms.uLines.value = tex || noLines;
   }
 
-  showLines(roads, trails) {
-    this.uniforms.uShow.value.set(roads ? 1 : 0, trails ? 1 : 0);
+  showLines(roads, trails, routes) {
+    this.uniforms.uShow.value.set(roads ? 1 : 0, trails ? 1 : 0, routes ? 1 : 0);
   }
 
   // hide the sheet wherever the mask says detail tiles are drawn; null puts it all back
@@ -277,6 +291,33 @@ export class Scene {
         }
       };
     });
+  }
+
+  // turn, tilt or zoom about the point in view. Angles are in radians: azimuth 0 looks north,
+  // polar 0 looks straight down. Whatever is left out stays as it is
+  swing({ azimuth, polar, distance }, duration = 450) {
+    this.settle?.();
+    this.settle = null;
+    const target = this.controls.target;
+    const from = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(target));
+    const turn = azimuth === undefined ? 0 : THREE.MathUtils.euclideanModulo(azimuth - from.theta + Math.PI, 2 * Math.PI) - Math.PI;
+    const tilt = (polar ?? from.phi) - from.phi;
+    const zoom = (distance ?? from.radius) / from.radius;
+    const place = (e) => {
+      const s = new THREE.Spherical(from.radius * zoom ** e, from.phi + tilt * e, from.theta + turn * e);
+      this.camera.position.setFromSpherical(s).add(target);
+    };
+    if (matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      place(1);
+      this.tween = null;
+      return;
+    }
+    const start = performance.now();
+    this.tween = () => {
+      const k = Math.min((performance.now() - start) / duration, 1);
+      place(1 - Math.pow(1 - k, 3));
+      if (k === 1) this.tween = null;
+    };
   }
 
   project(x, y, z) {
