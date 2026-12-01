@@ -46,7 +46,8 @@ switch the map, and play a dry, typical or big simulated winter day by day.
 - **Map layers:** painted relief, USGS satellite, USGS topo, 3DEP lidar hillshade, slope angle, aspect.
 - **Winter playback:** snow cover and the main avalanche problem on each slope, a day line with the weather, and a small aspect-and-elevation chart per problem.
 - **Freeze-thaw:** which slopes thawed and refroze, corn and ice, with an illustrated day clock on the real sun path.
-- **Findings and a tour:** the range-wide charts below, interactive, and a seven-stop walk through them, ending with a drawn slab release in Baldy Bowl.
+- **Findings and a tour:** the range-wide charts below, interactive, and a seven-stop walk through them, ending with a drawn slab release in Baldy Bowl and
+  a computed run-out below it.
 
 ## Why
 
@@ -295,6 +296,11 @@ a lidar hillshade for each peak from the USGS 3DEP service (slow the first time,
 `data/lidar/`), and re-runs the dry, typical and big winters with the same seed as `model.py`.
 Satellite and topo layers load live from the USGS National Map.
 
+The Baldy Bowl close-up has its own two steps. `python src/export_bowl.py` pulls the 3 m grid and
+picks the release zone. `src/run_avaframe.py` computes the run-out with
+[AvaFrame](https://avaframe.org); AvaFrame needs numpy below 2, so it runs from its own
+virtualenv (the commands are at the top of the script) and takes about half an hour.
+
 Pushes to `main` that touch `site/` deploy it to GitHub Pages.
 
 ## Where this could go
@@ -324,5 +330,7 @@ weather. Before anything like that is shown to the public it needs, at minimum:
 - Viewer: lidar hillshade from the USGS 3DEP elevation service, satellite and topo from the
   USGS National Map (public domain); built with three.js and Vite (MIT) and set in Barlow
   (SIL Open Font License).
+- Baldy Bowl run-out: computed offline with [AvaFrame](https://avaframe.org) com1DFA 2.2
+  (EUPL-1.2). Only its output is in this repo.
 
 MIT licensed. See [LICENSE](LICENSE).

@@ -113,10 +113,12 @@
       <div class="slidebox" id="slidebox" hidden>
         <h2 id="slide-title"></h2>
         <p id="slide-why"></p>
-        <p class="slide-note">Illustration, not a simulation of a real avalanche. The model can't say whether, where or how this slope would fail; the blocks just slide down the real fall line.</p>
+        <p class="slide-note" id="slide-note"></p>
         <p class="slide-result" id="slide-result" aria-live="polite"></p>
         <div class="slide-nav">
+          <div class="flow-pick" id="flow-pick" role="radiogroup" aria-label="Release thickness" hidden></div>
           <button type="button" id="slide-storm" hidden>Biggest storm</button>
+          <button type="button" id="slide-flow" hidden>Computed flow</button>
           <button type="button" id="slide-back">Back to Mt. Baldy</button>
         </div>
       </div>

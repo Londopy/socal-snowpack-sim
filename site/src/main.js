@@ -16,6 +16,7 @@ import { aboutHTML } from "./about.js";
 import { Tour } from "./tour.js";
 import { sunAt, clockLabel } from "./sun.js";
 import { Slide } from "./slide.js";
+import { Flow } from "./flow.js";
 
 const BASE = import.meta.env.BASE_URL;
 const R = 6378137;
@@ -70,7 +71,7 @@ function readHash() {
   if (LAYERS.some((l) => l.key === h.get("l"))) state.layer = h.get("l");
   if (OVERPRINTS.some((o) => o.key === h.get("o"))) state.over = h.get("o");
   if (h.has("s")) state.snow = h.get("s") !== "0";
-  if (h.get("v") === "bowl") state.view = "bowl";
+  if (["bowl", "flow"].includes(h.get("v"))) state.view = h.get("v");
   if (Object.hasOwn(winters, h.get("w") ?? "")) state.winter = h.get("w");
   const d = parseInt(h.get("d"), 10);
   if (d >= 0 && d < meta.days) state.day = d;
@@ -346,7 +347,7 @@ let lastFrame = performance.now();
 function tick() {
   const t = performance.now();
   tickClock(Math.min((t - lastFrame) / 1000, 0.1));
-  tickSlide(Math.min((t - lastFrame) / 1000, 0.05));
+  tickSlide(Math.min((t - lastFrame) / 1000, 0.25));
   lastFrame = t;
   if (!playing) return;
   const now = performance.now();
@@ -714,6 +715,13 @@ async function goPeak(slug) {
 
 function setTitle() {
   const p = state.peak && peakBy(state.peak);
+  if (state.view === "flow") {
+    $("sheet-title").textContent = "Baldy Bowl run-out";
+    $("sheet-sub").textContent = "AvaFrame's dense-flow avalanche model on 3 m USGS terrain, from the headwall release zone down the drainage below the bowl.";
+    $("sheet-note").textContent = "Computed flow · Mt. Baldy";
+    document.title = "Baldy Bowl run-out · SoCal Snowpack Sim";
+    return;
+  }
   if (state.view === "bowl") {
     const r = bowlMeta.release;
     $("sheet-title").textContent = "Baldy Bowl";
@@ -781,28 +789,32 @@ function compassName(deg) {
   return ["north", "north-east", "east", "south-east", "south", "south-west", "west", "north-west"][Math.round(deg / 45) % 8];
 }
 
-function bowlPlace(dem) {
-  const b = bowlMeta.bbox;
-  const k = bowlMeta.size_m / (b[2] - b[0]);
+function detailPlace(id, b, width, depth, dem, lidarUrl) {
+  const kx = width / (b[2] - b[0]);
+  const ky = depth / (b[3] - b[1]);
   const cx = (b[0] + b[2]) / 2;
   const cy = (b[1] + b[3]) / 2;
   return {
     kind: "detail",
-    id: "bowl",
-    lidarUrl: `${BASE}data/bowl/lidar.jpg`,
+    id,
+    lidarUrl,
     bbox: b,
     dem,
     exag: 1,
-    width: bowlMeta.size_m,
-    depth: bowlMeta.size_m,
+    width,
+    depth,
     pos(lat, lon) {
       const [mx, my] = merc(lat, lon);
       const u = (mx - b[0]) / (b[2] - b[0]);
       const v = (b[3] - my) / (b[3] - b[1]);
       if (u < 0.02 || u > 0.98 || v < 0.02 || v > 0.98) return null;
-      return new THREE.Vector3((mx - cx) * k, heightAt(dem, u, v), -(my - cy) * k);
+      return new THREE.Vector3((mx - cx) * kx, heightAt(dem, u, v), -(my - cy) * ky);
     },
   };
+}
+
+function bowlPlace(dem) {
+  return detailPlace("bowl", bowlMeta.bbox, bowlMeta.size_m, bowlMeta.size_m, dem, `${BASE}data/bowl/lidar.jpg`);
 }
 
 // look back at the release zone from out over the bowl floor, the way it faces
@@ -852,7 +864,7 @@ async function goBowl() {
   }
   if (token !== loadToken) return;
   const fromView = current?.id === "baldy" ? scene.view() : null;
-  if (current?.id !== "bowl") overBeforeBowl = state.over;
+  if (current?.kind !== "detail") overBeforeBowl = state.over;
   state.peak = "baldy";
   state.view = "bowl";
   // the problem hatching would cover the whole steep bowl and hide the slide
@@ -881,6 +893,8 @@ async function goBowl() {
   setDay(state.day);
   syncControls();
   $("slidebox").hidden = false;
+  $("slide-back").textContent = "Back to Mt. Baldy";
+  $("slide-note").textContent = "Illustration, not a simulation of a real avalanche. The model can't say whether, where or how this slope would fail; the blocks just slide down the real fall line.";
   planSlide();
   await scene.fly(cam.pos, cam.target, start ? 1100 : 0);
   if (token === loadToken && slideFor) playSlide();
@@ -928,6 +942,8 @@ function planSlide() {
     : `${when}: the model flags no slab or wet problem on the Bowl's slopes. Pick a storm day on the timeline, or jump to this winter's biggest storm.`;
   $("slide-ctl").hidden = !plan;
   $("slide-storm").hidden = Boolean(plan);
+  $("slide-flow").hidden = plan?.kind !== "slab";
+  $("flow-pick").hidden = true;
 }
 
 function playSlide() {
@@ -970,21 +986,140 @@ function dropSlide() {
   $("slide-play").textContent = "Play";
 }
 
+let flowMeta;
+let flowDem;
+let flow = null;
+let flowRun = null;
+const flowFrames = new Map();
+const FLOW_SPEED = 8;
+
+function nearestRun(depth) {
+  return flowMeta.runs.reduce((a, b) => (Math.abs(b.thickness_m - depth) < Math.abs(a.thickness_m - depth) ? b : a));
+}
+
+// look up the drainage from above the toe, so the bowl is at the top and the whole path shows;
+// on a wide frame the path sits left of the panel
+function flowCamera(place) {
+  const run = flowMeta.runs[flowMeta.runs.length - 1];
+  const cell = flowMeta.cell_m;
+  const [r0, c0] = run.origin_cells;
+  const w = run.cols * cell;
+  const d = run.rows * cell;
+  const tall = scene.camera.aspect < 1;
+  const x = c0 * cell - place.width / 2 + w * (tall ? 0.5 : 0.95);
+  const z = r0 * cell - place.depth / 2 + d * 0.44;
+  const target = new THREE.Vector3(x, heightAt(place.dem, x / place.width + 0.5, z / place.depth + 0.5), z);
+  const dist = fitDistance(w * (tall ? 1.2 : 2.3), d * 0.95);
+  return { pos: target.clone().add(new THREE.Vector3(0, dist * 0.8, dist * 0.6)), target };
+}
+
+async function goFlow(thickness) {
+  const token = ++loadToken;
+  abort?.abort();
+  abort = new AbortController();
+  const signal = abort.signal;
+  stop();
+  status("Loading the computed flow...");
+  let run;
+  try {
+    bowlMeta ||= await getJSON("bowl/bowl.json", signal);
+    flowMeta ||= await getJSON("bowl/flow.json", signal);
+    run = thickness ? flowMeta.runs.find((r) => r.thickness_m === thickness) : nearestRun(slideFor?.depth ?? 0.8);
+    const [dem, frames] = await Promise.all([
+      flowDem || loadHeights(`${BASE}data/bowl/domain.png`, signal),
+      flowFrames.get(run.file) || Flow.load(BASE, flowMeta, run, signal),
+    ]);
+    flowDem = dem;
+    flowFrames.set(run.file, frames);
+  } catch (err) {
+    if (err.name === "AbortError") return;
+    if (!current) await goPeak("baldy");
+    status(`Couldn't load the computed flow (${err.message}).`, true);
+    return;
+  }
+  if (token !== loadToken) return;
+  const same = current?.id === "runout";
+  if (current?.kind !== "detail") overBeforeBowl = state.over;
+  state.peak = "baldy";
+  state.view = "flow";
+  setOverprint("off");
+  flowRun = run;
+  const place = same ? current : detailPlace("runout", flowMeta.bbox, flowMeta.size_m[0], flowMeta.size_m[1], flowDem, `${BASE}data/bowl/domain_lidar.jpg`);
+  if (!same) await showPlace(place, flowCamera(place));
+  status("");
+  setTitle();
+  if (!same) {
+    try {
+      const lidar = await lidarTexture(place, signal);
+      if (token !== loadToken) return;
+      scene.setLidar(lidar);
+    } catch (err) {
+      if (err.name === "AbortError") return;
+      status(`Couldn't load the lidar hillshade for the run-out (${err.message}).`, true);
+    }
+    setLayer(state.layer);
+    strip.setWinter(winters[state.winter], viewBands());
+    setDay(state.day);
+    syncControls();
+  }
+  flowBox(run);
+  playFlow();
+}
+
+function flowBox(run) {
+  const cm = Math.round(run.thickness_m * 100);
+  $("slidebox").hidden = false;
+  $("slide-ctl").hidden = false;
+  $("slide-title").textContent = `Computed flow from a ${cm} cm release`;
+  $("slide-why").textContent = `${flowMeta.model}, an open-source avalanche flow model, released the whole headwall zone at once, ${cm} cm thick (about ${run.volume_m3.toLocaleString()} m³), and computed where the snow goes. The flow is computed; the release is not. Nothing here says this slope will fail, or when.`;
+  $("slide-note").textContent = "A hypothetical release, not a forecast. No trees, boulders or snow picked up on the way are modelled, and the friction is AvaFrame's default, set from Alpine avalanches. Dark is moving snow; the pale tint is ground it has crossed.";
+  $("slide-storm").hidden = true;
+  $("slide-flow").hidden = true;
+  $("slide-back").textContent = "Drawn slide";
+  const pick = $("flow-pick");
+  pick.hidden = false;
+  pick.innerHTML = flowMeta.runs
+    .map((r) => `<button type="button" role="radio" aria-checked="${r === run}" data-th="${r.thickness_m}">${Math.round(r.thickness_m * 100)} cm</button>`)
+    .join("");
+  for (const b of pick.querySelectorAll("button")) b.addEventListener("click", () => goFlow(Number(b.dataset.th)));
+}
+
+function playFlow() {
+  if (state.view !== "flow") return;
+  flow?.dispose();
+  flow = new Flow(scene, current, flowMeta, flowRun, flowFrames.get(flowRun.file), cssVar("--p-storm"));
+  $("slide-result").textContent = "";
+  $("slide-play").textContent = "Replay";
+  if (reducedMotion()) {
+    flow.setTime(flow.end);
+    flowDone();
+  } else flow.running = true;
+}
+
+function flowDone() {
+  flow.running = false;
+  const r = flowRun;
+  $("slide-result").textContent = `In this run the flow reached about ${r.runout_m.toLocaleString()} m from the release and stopped near ${(Math.round((r.toe_m * FT) / 100) * 100).toLocaleString()} ft, ${r.drop_m.toLocaleString()} m below the crown, after ${r.stopped_s} s. It was up to ${r.max_m} m deep in the gully.`;
+}
+
 let overBeforeBowl = "all";
 function leaveBowl() {
-  if (state.view !== "bowl") return;
+  if (!state.view) return;
   state.view = null;
   setOverprint(overBeforeBowl);
 }
 
 function tickSlide(dt) {
+  if (flow?.running && !flow.setTime(flow.t + dt * FLOW_SPEED)) flowDone();
   if (!slide?.running) return;
-  if (!slide.step(dt * SLIDE_SPEED)) slideDone();
+  if (!slide.step(Math.min(dt, 0.05) * SLIDE_SPEED)) slideDone();
   slide.draw();
 }
 
 function endSlide() {
   dropSlide();
+  flow?.dispose();
+  flow = null;
   slideFor = null;
   $("slidebox").hidden = true;
   $("slide-ctl").hidden = true;
@@ -1129,13 +1264,15 @@ async function boot() {
     },
   });
   $("open-tour").addEventListener("click", () => tour.start());
-  $("slide-play").addEventListener("click", playSlide);
-  $("slide-back").addEventListener("click", () => goPeak("baldy"));
+  $("slide-play").addEventListener("click", () => (state.view === "flow" ? playFlow() : playSlide()));
+  $("slide-flow").addEventListener("click", () => goFlow());
+  $("slide-back").addEventListener("click", () => (state.view === "flow" ? goBowl() : goPeak("baldy")));
   $("slide-storm").addEventListener("click", () => {
     setDay(biggestStormDay(winters[state.winter]));
     playSlide();
   });
-  if (state.view === "bowl") await goBowl();
+  if (state.view === "flow") await goFlow();
+  else if (state.view === "bowl") await goBowl();
   else if (state.peak) await goPeak(state.peak);
   else await goRegion(false);
   syncControls();

@@ -11,6 +11,8 @@ what appears on its GitHub release page.
 
 - A Baldy Bowl close-up on 3 m USGS terrain with a drawn slab release. It plays only when the model flags the
   headwall's slopes, and is labelled as a drawing, not a prediction.
+- A computed run-out for the same release zone at 40, 80 and 120 cm, from AvaFrame's dense-flow model on a
+  4.8 x 6 km grid. The flow is computed; the release is hypothetical.
 
 ### Fixed
 
