@@ -1517,6 +1517,16 @@ async function boot() {
   scene.setLayer(state.layer);
   buildClock();
   scene.controls.addEventListener("start", () => (roamed = current?.kind === "region"));
+  // peak names, the scale bar and the rest sit over the map and would swallow the wheel
+  $("frame").addEventListener(
+    "wheel",
+    (e) => {
+      if (e.target === scene.canvas) return;
+      e.preventDefault();
+      scene.canvas.dispatchEvent(new WheelEvent("wheel", e));
+    },
+    { passive: false },
+  );
   // once the camera has come to rest, so the link is not rewritten on every frame of a drag
   let rest = null;
   scene.controls.addEventListener("change", () => {
