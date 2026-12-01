@@ -111,6 +111,11 @@ and runs courses.</p>
   other two and its longer run-out is not thickness alone.</li>
 </ul>
 
+<h3>Moving between peaks</h3>
+<p>Going from one peak's map to another more than about 10 km away, snow runs down over the map for a second while it
+changes. It is only there to show you have travelled; it means nothing about either peak. If your device is set to
+reduce motion it does not play.</p>
+
 <h3>Keys</h3>
 <p>On the three-ranges map, drag to move, right-drag or two fingers to turn and tilt, and scroll or pinch to zoom toward
 the pointer. In a peak view, drag to orbit and right-drag or two fingers to pan. The buttons on the map turn it north up,

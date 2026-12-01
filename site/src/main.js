@@ -24,6 +24,7 @@ import { sunAt, sunSamples, sunTimes, tempAt, clockLabel, timeLabel } from "./su
 import { SUN_SAMPLES } from "./shaders.js";
 import { Slide } from "./slide.js";
 import { Flow } from "./flow.js";
+import { Sweep } from "./sweep.js";
 import { MIN_SHARE, evenCells, flagList, flaggedShare, nextWhere, peakCells } from "./flags.js";
 
 const BASE = import.meta.env.BASE_URL;
@@ -62,6 +63,7 @@ let winters;
 let model;
 let scene;
 let roses;
+let sweep;
 let strip;
 let tour;
 let paths;
@@ -1425,9 +1427,31 @@ async function goRegion(fly = true, view = null) {
   scene.fly(cam.pos, cam.target, start ? 1600 : 0);
 }
 
+// peaks this far apart are a journey, and get the snow between them; nearer ones just change
+const FAR_KM = 10;
+
+// whether going to a peak from the sheet in view is a long way: one peak's sheet or close-up
+// to another's. From the three-ranges map the camera flies in, which is its own transition
+function farFrom(p) {
+  const from = state.peak && current && current.kind !== "region" ? peakBy(state.peak) : null;
+  if (!from || from === p || reducedMotion()) return false;
+  const east = (p.lon - from.lon) * Math.cos(THREE.MathUtils.degToRad(p.lat));
+  return Math.hypot(p.lat - from.lat, east) * 111.2 > FAR_KM;
+}
+
 async function goPeak(slug) {
   const p = peakBy(slug);
   if (!p) return;
+  const snow = farFrom(p) ? sweep.cover() : null;
+  try {
+    await loadPeak(p, snow?.covered);
+  } finally {
+    snow?.clear();
+  }
+}
+
+async function loadPeak(p, covered) {
+  const slug = p.slug;
   const token = ++loadToken;
   abort?.abort();
   abort = new AbortController();
@@ -1443,7 +1467,7 @@ async function goPeak(slug) {
   }
   let dem;
   try {
-    [dem] = await Promise.all([demP, approach]);
+    [dem] = await Promise.all([demP, approach, covered]);
   } catch (err) {
     if (err.name !== "AbortError") status(`Couldn't load the terrain for ${p.name} (${err.message}).`, true);
     return;
@@ -2088,6 +2112,7 @@ async function boot() {
   scene.setSnow(state.snow);
   scene.setLayer(state.layer);
   buildClock();
+  sweep = new Sweep($("sweep"));
   scene.controls.addEventListener("start", () => (roamed = current?.kind === "region"));
   // peak names, the scale bar and the rest sit over the map and would swallow the wheel
   $("frame").addEventListener(

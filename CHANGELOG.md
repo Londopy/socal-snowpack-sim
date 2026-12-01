@@ -61,6 +61,7 @@ what appears on its GitHub release page.
   the browser.
 - A Recorded avalanches switch: slides with a published account, each placed on the map with what the
   account says and a link to it.
+- Going between two peaks more than about 10 km apart, snow sweeps down over the map while it changes.
 
 ### Changed
 
