@@ -87,13 +87,19 @@ export function summary(samples) {
   return s;
 }
 
-export function distanceLabel(m) {
+function distanceLabel(m) {
   const miles = m / 1609.344;
   return m < 1000 ? `${Math.round(m)} m (${Math.round(m * FT).toLocaleString()} ft)` : `${(m / 1000).toFixed(2)} km (${miles.toFixed(2)} mi)`;
 }
 
 export function heightLabel(m) {
   return `${Math.round(m * FT).toLocaleString()} ft (${Math.round(m).toLocaleString()} m)`;
+}
+
+// the rows of a line's summary, for the list in its card
+export function statRows(s) {
+  const row = (name, value) => `<dt>${name}</dt><dd>${value}</dd>`;
+  return row("Distance", distanceLabel(s.distance)) + row("Climb", heightLabel(s.climb)) + row("Drop", heightLabel(s.drop)) + row("Steepest ground", `${Math.round(s.steepest)}°`);
 }
 
 const el = (name, attrs = {}) => {

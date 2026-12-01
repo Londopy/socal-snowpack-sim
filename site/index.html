@@ -55,6 +55,7 @@
         <canvas id="map" tabindex="0" role="application" aria-label="3D terrain map. Arrow keys move it, Shift with an arrow turns or tilts it, plus and minus zoom."></canvas>
         <svg class="paths" id="paths" aria-hidden="true"></svg>
         <i class="aim" aria-hidden="true"></i>
+        <p class="dropzone" id="dropzone" hidden>Drop a GPX file to draw its track on the map</p>
         <div class="markers" id="markers"></div>
         <div class="mapctl" id="mapctl">
           <button type="button" class="compass" id="view-north" aria-label="Turn the map north up" title="North up">
@@ -145,6 +146,11 @@
               <p><i class="k-route" aria-hidden="true"></i> routes that stay outside the closure. They are numbered on the maps at
                 <a href="https://londo.me/baldy-closure-routes/">Mt. Baldy closure routes</a>.</p>
             </div>
+            <div class="track-add">
+              <button type="button" id="track-open">Add a GPX track</button>
+              <input type="file" id="track-file" accept=".gpx,application/gpx+xml" hidden />
+              <p class="note">Or drop the file on the map. It is read in this browser and never uploaded.</p>
+            </div>
           </fieldset>
           <fieldset>
             <legend>Overprint, slopes 30&deg; and steeper</legend>
@@ -215,6 +221,18 @@
             <button type="button" id="measure-undo">Undo</button>
             <button type="button" id="measure-clear">Clear</button>
             <button type="button" id="measure-done">Done</button>
+          </div>
+        </section>
+        <section class="pathcard" id="track-card" hidden aria-labelledby="track-h">
+          <h2 id="track-h"><i class="k-track" aria-hidden="true"></i>Your track</h2>
+          <p class="track-name" id="track-name"></p>
+          <dl class="path-stats" id="track-stats"></dl>
+          <p class="path-hint" id="track-off" hidden></p>
+          <div class="path-chart" id="track-chart"></div>
+          <p class="path-note">Climb, drop and slope are read off the map's terrain under the track, not from the heights in the file.</p>
+          <div class="path-nav">
+            <button type="button" id="track-fit">Show all of it</button>
+            <button type="button" id="track-remove">Remove</button>
           </div>
         </section>
       </div>

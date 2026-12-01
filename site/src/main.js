@@ -17,8 +17,9 @@ import { renderFindings } from "./findings.js";
 import { aboutHTML } from "./about.js";
 import { Tour } from "./tour.js";
 import { buildSearch } from "./search.js";
-import { PathLayer } from "./path.js";
+import { PathLayer, metresBetween } from "./path.js";
 import { buildMeasure } from "./measure.js";
+import { buildTrack } from "./track.js";
 import { sunAt, sunSamples, sunTimes, tempAt, clockLabel, timeLabel } from "./sun.js";
 import { SUN_SAMPLES } from "./shaders.js";
 import { Slide } from "./slide.js";
@@ -65,6 +66,7 @@ let strip;
 let tour;
 let paths;
 let measure;
+let track;
 let current;
 let loadToken = 0;
 let abort = null;
@@ -1207,6 +1209,7 @@ function liftMarkers() {
 // A point's place on the sheet in view, its height and how steep the ground is there, for
 // lines drawn on the map. Null off the sheet
 function groundFor(lat, lon) {
+  if (!current) return null;
   const [mx, my] = merc(lat, lon);
   const b = current.bbox;
   if (mx < b[0] || mx > b[2] || my < b[1] || my > b[3]) return null;
@@ -1224,7 +1227,23 @@ function retraceSoon() {
   retraceTimer ||= setTimeout(() => {
     retraceTimer = null;
     measure.retrace();
+    track.retrace();
   }, 400);
+}
+
+// Bring lines into view, each a list of [lat, lon]. A peak sheet or close-up that holds all
+// of them is left as it is; otherwise the three-ranges map goes to them
+function fitLines(lines) {
+  const pts = lines.flat();
+  if (current && current.kind !== "region" && pts.every(([lat, lon]) => groundFor(lat, lon))) return;
+  const lats = pts.map((p) => p[0]);
+  const lons = pts.map((p) => p[1]);
+  const lat = (Math.min(...lats) + Math.max(...lats)) / 2;
+  const lon = (Math.min(...lons) + Math.max(...lons)) / 2;
+  const across = metresBetween([lat, Math.min(...lons)], [lat, Math.max(...lons)]);
+  const up = metresBetween([Math.min(...lats), lon], [Math.max(...lats), lon]);
+  // with room to spare, since the cards cover the map's left side
+  lookAt([lat, lon, THREE.MathUtils.clamp(fitDistance(across * 1.7, up * 1.5), 1500, 150000), 0, 20]);
 }
 
 async function showPlace(place, cam) {
@@ -1250,6 +1269,7 @@ async function showPlace(place, cam) {
   }
   placeMarkers();
   measure.retrace();
+  track.retrace();
   for (const name in EXTRAS) if (state[name] && !EXTRAS[name].kinds) showExtras(name);
   showExag(place.exag);
   scene.setOverlay("lines", null);
@@ -1992,6 +2012,18 @@ async function boot() {
     },
     centre: () => current.latLon(scene.controls.target.x, scene.controls.target.z),
     ground: groundFor,
+  });
+  track = buildTrack({
+    $,
+    layer: paths,
+    ground: groundFor,
+    onMap(lat, lon) {
+      const [mx, my] = merc(lat, lon);
+      const b = meta.region.bbox;
+      return mx >= b[0] && mx <= b[2] && my >= b[1] && my <= b[3];
+    },
+    fit: fitLines,
+    status,
   });
   buildClosure();
   scene.onFrame(() => {

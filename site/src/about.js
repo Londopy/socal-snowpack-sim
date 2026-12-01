@@ -66,6 +66,11 @@ and runs courses.</p>
   with the ground of 25&deg; and steeper marked in the Slope angle layer's colours. It reads the terrain as drawn, so
   the figures sharpen as you zoom in, and at about 8 m a pixel they still smooth over cliffs and gullies. It is a ruler,
   not a route.</li>
+  <li><b>Your own track:</b> Add a GPX track, or drop a GPX file on the map, and its track or route is drawn in yellow
+  with the same figures and profile as a measured line, so you can hold it against the slope angle, the hours of
+  sun or the closure. The file is read by the page in your browser and is not sent anywhere; it is gone when you
+  close or reload the page. Its climb and slope come from the map's terrain, not the heights your device logged,
+  and a track that has been recorded says nothing about whether the ground under it is safe.</li>
   <li><b>Trails and roads:</b> the USGS National Map's transportation data: highways, connecting roads, Forest Service
   roads, 4WD roads and trails. City streets are left out. A line here does not mean a road or trail is open, maintained
   or findable under snow. With Trails on, pointing the mouse at a trail shows the name the USGS has for it; about a

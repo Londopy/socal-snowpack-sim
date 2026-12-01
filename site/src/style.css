@@ -217,7 +217,10 @@ h2, legend {
 .paths .measure .case { stroke: #f4f3ec; stroke-width: 5; }
 .paths .measure .line { stroke: #2b2a33; stroke-width: 2; stroke-dasharray: 1 5; }
 .paths .measure circle { fill: #f4f3ec; stroke: #2b2a33; stroke-width: 2; }
+.paths .track .case { stroke: #2b2a33; stroke-width: 6; }
+.paths .track .line { stroke: #ffd43b; stroke-width: 3; }
 .paths .dot { fill: #b23c25; stroke: #f4f3ec; stroke-width: 2; }
+.dropzone { position: absolute; inset: 10px; z-index: 5; margin: 0; display: grid; place-content: center; padding: 24px; border: 2px dashed #2b2a33; background: rgb(244 243 236 / 0.9); color: #2b2a33; font: 600 20px var(--cond); letter-spacing: 0.1em; text-transform: uppercase; text-align: center; pointer-events: none; }
 .frame.measuring #map { cursor: crosshair; }
 /* a click on a peak's name while measuring is a point on the line, not a trip to its sheet */
 .frame.measuring .marker { pointer-events: none; }
@@ -400,7 +403,7 @@ h2, legend {
 }
 .slidebox h2 { font-size: 14px; margin-bottom: 4px; }
 /* cards for lines drawn on the map, beside the map's own buttons */
-.pathbox { grid-area: frame; align-self: start; justify-self: start; z-index: 3; margin: 13px 0 0 72px; width: min(296px, calc(100% - 86px)); display: grid; gap: 8px; }
+.pathbox { grid-area: frame; align-self: start; justify-self: start; z-index: 3; margin: 13px 0 0 72px; width: min(296px, calc(100% - 86px)); max-height: calc(100% - 62px); overflow-y: auto; display: grid; gap: 8px; }
 .pathbox:not(:has(.pathcard:not([hidden]))) { display: none; }
 .pathcard { background: var(--paper); border: 1.5px solid var(--ink); padding: 9px 12px 10px; font-size: 13.5px; }
 .pathcard h2 { font-size: 14px; margin-bottom: 4px; }
@@ -420,7 +423,11 @@ h2, legend {
 .slope-key i { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 6px; vertical-align: -1px; }
 .slope-key i:first-child { margin-left: 0; }
 .path-nav { display: flex; gap: 6px; }
-.path-nav button {
+.track-name { font-weight: 600; overflow-wrap: anywhere; }
+.k-track { display: inline-block; width: 22px; height: 3px; margin-right: 8px; vertical-align: 3px; background: #ffd43b; box-shadow: 0 0 0 1.5px #2b2a33; }
+.track-add { margin-top: 12px; }
+.track-add .note { margin-top: 5px; }
+.path-nav button, .track-add button {
   border: 1.5px solid var(--ink);
   background: transparent;
   padding: 5px 10px 4px;
@@ -429,7 +436,7 @@ h2, legend {
   text-transform: uppercase;
   cursor: pointer;
 }
-.path-nav button:hover:not(:disabled) { background: var(--ink); color: var(--paper); }
+.path-nav button:hover:not(:disabled), .track-add button:hover { background: var(--ink); color: var(--paper); }
 .path-nav button:disabled { opacity: 0.45; cursor: default; }
 .slidebox p { margin: 0 0 8px; }
 .slide-note { color: var(--ink-2); font-size: 12.5px; }
@@ -759,6 +766,7 @@ table.peaks tbody tr:hover { background: var(--red-soft); }
   .frame { order: 2; height: 62dvh; flex: none; }
   /* on phones and tablets the tour card joins the page under the map, so it never covers the timeline */
   .tour-card, .slidebox, .pathbox { order: 3; position: static; width: auto; margin: 10px 10px 0; }
+  .pathbox { max-height: none; }
   .strip { order: 4; }
   .legend { order: 5; }
   .index { order: 6; }
