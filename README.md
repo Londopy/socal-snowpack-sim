@@ -43,8 +43,9 @@ switch the map, and play a dry, typical or big simulated winter day by day.
   </tr>
 </table>
 
-- **Map layers:** painted relief, USGS satellite, USGS topo, 3DEP lidar hillshade, slope angle, aspect, with optional trails and roads.
-- **Free roaming:** zoom into the three-ranges map anywhere and the terrain sharpens to about 8 m as you go.
+- **Map layers:** painted relief, USGS satellite, USGS topo, 3DEP lidar hillshade, slope angle, aspect, with optional trails and roads, and on the Mt. Baldy sheet the routes that stay outside its current closure.
+- **Free roaming:** zoom into any map and the terrain sharpens to about 8 m as you go, and to about 4 m with a 1 m aerial photo around Mt. Baldy.
+- **Sun and shadows:** a day clock lights the terrain from the real sun and casts the ridges' shadows.
 - **Winter playback:** snow cover and the main avalanche problem on each slope, a day line with the weather, and a small aspect-and-elevation chart per problem.
 - **Freeze-thaw:** which slopes thawed and refroze, corn and ice, with an illustrated day clock on the real sun path.
 - **Findings and a tour:** the range-wide charts below, interactive, plus findings for each peak:
@@ -317,7 +318,11 @@ After changing the model or the peak list, rebuild that data with
 a lidar hillshade for each peak from the USGS 3DEP service (slow the first time, cached in
 `data/lidar/`), and re-runs the dry, typical and big winters with the same seed as `model.py`.
 Satellite and topo layers load live from the USGS National Map, and the finer elevation tiles
-the three-ranges map pulls in as you zoom load live from the AWS Terrain Tiles.
+every map pulls in as you zoom load live from the AWS Terrain Tiles.
+`python src/export_detail.py` bakes the finer level around Mt. Baldy from the USGS lidar and
+aerial photo services, which are too slow to load live; add an area to its `AREAS` list to bake
+another. `python src/export_routes.py path/to/routes.kml` converts the unofficial routes from the
+[Mt. Baldy closure routes](https://londo.me/baldy-closure-routes/) KML.
 `python src/export_lines.py` rebuilds the trails and roads in `site/public/data/lines.json`
 from the USGS National Map (it caches the downloads in `data/lines/`).
 
@@ -355,6 +360,8 @@ weather. Before anything like that is shown to the public it needs, at minimum:
 - Viewer: lidar hillshade from the USGS 3DEP elevation service, satellite and topo from the
   USGS National Map (public domain); built with three.js and Vite (MIT) and set in Barlow
   (SIL Open Font License).
+- Aerial photo around Mt. Baldy: USGS NAIP Plus (USDA NAIP and USGS high-resolution
+  orthoimagery; public domain).
 - Trails and roads: USGS National Map transportation data (National Transportation Dataset,
   built on U.S. Census Bureau TIGER/Line and U.S. Forest Service data; public domain).
 - Baldy Bowl run-out: computed offline with [AvaFrame](https://avaframe.org) com1DFA 2.2

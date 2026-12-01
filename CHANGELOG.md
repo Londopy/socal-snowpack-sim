@@ -24,14 +24,26 @@ what appears on its GitHub release page.
 - The three-ranges map can be explored freely: drag to move, zoom toward the pointer, and the terrain,
   satellite and topo sharpen to about 8 m wherever you look. The link keeps your place.
 - Optional trails and roads on every map, from the USGS National Map.
+- Buttons on the map to turn it north up, look straight down or tilt, and zoom.
+- The day clock casts the terrain's shadows, and works with every overprint, not only freeze-thaw.
+- A finer level of detail around Mt. Baldy and Baldy Bowl, built into the site: lidar terrain at about 4 m
+  with a 1 m aerial photo and lidar shading.
+- Peak views sharpen to about 8 m as you zoom in.
+- On the Mt. Baldy sheet, optional routes that stay outside the current area closure, with the approximate
+  outline of the closed area. They are traced, not GPS tracks, and marked as not for navigation.
+- A notice of the Mt. Baldy area closure (Forest Order 05-01-26-15) that takes itself down when the order ends.
+- A preview image and description when the site's link is shared.
 
 ### Changed
 
 - On the three-ranges map a drag now moves the map and a right-drag turns it. Peak views still orbit.
 - The three-ranges map eases from 2.2x vertical exaggeration to true scale as you zoom in.
+- The Mt. Baldy sheet is 10 km across instead of 7.2, so Devil's Backbone is on it as far as Baldy Notch.
 
 ### Fixed
 
+- Trails and roads keep the same width on screen at every zoom. They used to swell into blobs or thin out as
+  the map sharpened.
 - The tour card no longer covers the winter timeline on phones and tablets, or the day line on desktop.
 
 ## [0.1.0] - 2026-11-23

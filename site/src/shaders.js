@@ -52,8 +52,9 @@ uniform bool uOwnTex;
 uniform bool uOwnLines;
 uniform sampler2D uTileTex;
 uniform sampler2D uTileLines;
-uniform sampler2D uLines;   // r roads, g trails, b the pale casing under roads
-uniform vec2 uShow;         // roads, trails
+uniform sampler2D uLines;   // how near the closest road (r), trail (g) and route (b) is, see lines.js
+uniform vec3 uShow;         // roads, trails, routes
+uniform vec3 uRoute;
 uniform vec3 uRoad;
 uniform vec3 uTrail;
 uniform vec3 uCase;
@@ -62,6 +63,8 @@ uniform sampler2D uMask;    // where detail tiles cover the sheet
 uniform vec2 uMaskScale;
 uniform vec2 uMaskOffset;
 uniform vec4 uSheet;        // west, north, east and south edges of the sheet
+uniform sampler2D uHeights; // the sheet's own heights in metres, for cast shadows
+uniform float uTop;         // the highest of them
 
 varying vec3 vNormal;
 varying vec2 vUv;
@@ -120,6 +123,16 @@ float rings(vec2 p, float spacing, float r) {
   return 1.0 - smoothstep(0.45, 1.15, d);
 }
 
+// How much of a pixel a line covers, given a channel that is 1 on the line and falls off as
+// the square root of the distance over REACH texels. reach is half the line's width in
+// screen pixels, so the line keeps its width however the canvas is stretched
+const float REACH = 6.0;
+float stroke(float v, float reach, float texelsPerPixel) {
+  float d = REACH * (1.0 - v) * (1.0 - v) / texelsPerPixel;
+  // shrunk a long way, every line is as wide as its fall-off, so let the map show through
+  return clamp(reach + 0.5 - d, 0.0, 1.0) * step(0.02, v) * clamp(2.5 / texelsPerPixel, 0.5, 1.0);
+}
+
 float pattern(int k, float v) {
   vec2 p = gl_FragCoord.xy / uPixelRatio;
   float w = mix(0.9, 2.6, clamp((v - 0.2) / 0.9, 0.0, 1.0));
@@ -134,12 +147,34 @@ float pattern(int k, float v) {
   return dots(p, s * 1.2, 1.3);
 }
 
+// How much direct sun reaches a point: march toward the sun over the sheet's height grid.
+// Shadows come from the sheet's terrain, not the finer tiles, so the ray starts on it too
+float sunlight(vec2 uv, float h) {
+  if (uSun.y < 0.02) return 0.0;
+  vec2 size = uSheet.zw - uSheet.xy;
+  float ground = max(h, texture2D(uHeights, uv).r) * uExag;
+  float reach = min((uTop * uExag - ground) / uSun.y, 0.25 * max(size.x, size.y));
+  // a tile can stand a little above anything on the sheet, and nothing can shade it there
+  if (reach <= 0.0) return 1.0;
+  float lit = 1.0;
+  for (int i = 1; i <= 24; i++) {
+    float t = reach * pow(float(i) / 24.0, 1.6);
+    float over = ground + uSun.y * t - texture2D(uHeights, uv + uSun.xz * t / size).r * uExag;
+    // dividing by the distance widens the soft edge the further the shadow is thrown
+    lit = min(lit, over / (t * 0.05));
+  }
+  return clamp(lit, 0.0, 1.0);
+}
+
 void main() {
   // a tile keeps to the sheet, and borrows the sheet's basemap and lines until its own arrive
-  vec2 suv = vUv;
+  vec2 suv = uTile ? (vXZ - uSheet.xy) / (uSheet.zw - uSheet.xy) : vUv;
+  // texels of the line canvas per screen pixel; derivatives have to be taken before a discard
+  // Seen at a slant the canvas is squeezed one way; the less squeezed way keeps lines thin
+  vec2 lineUv = (uOwnLines ? vUv : suv) * vec2(uOwnLines ? textureSize(uTileLines, 0) : textureSize(uLines, 0));
+  float perPixel = max(min(length(dFdx(lineUv)), length(dFdy(lineUv))), 0.001);
   if (uTile) {
     if (vXZ.x < uSheet.x || vXZ.y < uSheet.y || vXZ.x > uSheet.z || vXZ.y > uSheet.w) discard;
-    suv = (vXZ - uSheet.xy) / (uSheet.zw - uSheet.xy);
   } else if (uMasked && texture2D(uMask, vUv * uMaskScale + uMaskOffset).r > 0.5) {
     discard;
   }
@@ -148,7 +183,8 @@ void main() {
   vec3 nt = normalize(vec3(n.x, n.y * uExag, n.z));
   float slope = degrees(acos(clamp(nt.y, -1.0, 1.0)));
   float aspect = mod(degrees(atan(n.x, -n.z)) + 360.0, 360.0);
-  float shade = clamp(dot(n, uSun), 0.0, 1.0);
+  float sun = uClock ? sunlight(suv, vElev) : 1.0;
+  float shade = clamp(dot(n, uSun), 0.0, 1.0) * sun;
   float lit = pow(shade, 0.85);
   vec3 shadow = srgb(vec3(0.31, 0.37, 0.53));
   vec3 col;
@@ -157,10 +193,12 @@ void main() {
     vec3 base = ramp(vElev);
     vec3 warm = mix(base, srgb(vec3(0.96, 0.88, 0.62)), smoothstep(0.62, 1.0, shade) * 0.4);
     float detail = 1.0;
-    if (uHasLidar) detail = mix(1.0, texture2D(uLidar, vUv).r * 1.45, 0.45);
+    if (uOwnTex) detail = mix(1.0, texture2D(uTileTex, vUv).r * 1.45, 0.45);
+    else if (uHasLidar) detail = mix(1.0, texture2D(uLidar, suv).r * 1.45, 0.45);
     col = mix(shadow, warm, 0.2 + 0.8 * lit) * detail;
   } else if (uLayer == 3) {
-    float g = pow(clamp((texture2D(uTex, vUv).r - 0.28) / 0.66, 0.0, 1.0), 1.15);
+    float raw = uOwnTex ? texture2D(uTileTex, vUv).r : texture2D(uTex, suv).r;
+    float g = pow(clamp((raw - 0.28) / 0.66, 0.0, 1.0), 1.15);
     col = mix(srgb(vec3(0.17, 0.19, 0.26)), srgb(vec3(0.95, 0.95, 0.92)), g);
   } else {
     vec3 t = uOwnTex ? texture2D(uTileTex, vUv).rgb : texture2D(uTex, suv).rgb;
@@ -208,7 +246,7 @@ void main() {
       // illustration only: the model knows a slope thawed and refroze that day, not when, so
       // slopes it flags soften while the real sun is on them and are frozen the rest of the day
       float thawed = max(cycled, corn);
-      float soft = thawed * smoothstep(0.25, 0.5, dot(n, uSun)) * smoothstep(0.3, 0.7, uDaylight);
+      float soft = thawed * smoothstep(0.25, 0.5, dot(n, uSun) * sun) * smoothstep(0.3, 0.7, uDaylight);
       float frozen = max(thawed * (1.0 - soft), iceAllDay);
       col = mix(col, srgb(vec3(0.93, 0.86, 0.72)) * (0.55 + 0.5 * lit), soft * cover * 0.6);
       m = max(pattern(4, 1.0) * frozen, pattern(7, 1.0) * soft * 0.8);
@@ -246,9 +284,10 @@ void main() {
   }
 
   vec3 ln = uOwnLines ? texture2D(uTileLines, vUv).rgb : texture2D(uLines, suv).rgb;
-  col = mix(col, uCase, ln.b * uShow.x * 0.85);
-  col = mix(col, uRoad, ln.r * uShow.x);
-  col = mix(col, uTrail, ln.g * uShow.y);
+  col = mix(col, uCase, stroke(ln.r, 2.2, perPixel) * uShow.x * 0.85);
+  col = mix(col, uRoad, stroke(ln.r, 0.9, perPixel) * uShow.x);
+  col = mix(col, uTrail, stroke(ln.g, 0.9, perPixel) * uShow.y);
+  col = mix(col, uRoute, stroke(ln.b, 1.3, perPixel) * uShow.z);
 
   float fog = smoothstep(uFogFar * 0.45, uFogFar, vDist);
   col = mix(col, uPaper, fog * 0.55);

@@ -50,7 +50,7 @@ const OVERPRINTS = [
   { key: "freeze", name: "Freeze-thaw", sw: "repeating-linear-gradient(45deg, var(--ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, var(--ink) 0 1px, transparent 1px 4px)" },
 ];
 
-const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, cam: null, winter: "typical", day: null };
+const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, cam: null, winter: "typical", day: null };
 let meta;
 let winters;
 let model;
@@ -76,6 +76,7 @@ function readHash() {
   if (h.has("s")) state.snow = h.get("s") !== "0";
   state.roads = h.get("r") === "1";
   state.trails = h.get("t") === "1";
+  state.routes = h.get("x") === "1";
   const cam = (h.get("c") || "").split("_");
   if (cam.length === 5 && cam.every((v) => v !== "" && Number.isFinite(Number(v)))) state.cam = cam.map(Number);
   if (["bowl", "flow"].includes(h.get("v"))) state.view = h.get("v");
@@ -96,6 +97,7 @@ function writeHash() {
     if (!state.snow) h.set("s", "0");
     if (state.roads) h.set("r", "1");
     if (state.trails) h.set("t", "1");
+    if (state.routes) h.set("x", "1");
     if (state.view) h.set("v", state.view);
     if (roamed && current?.kind === "region") h.set("c", camString());
     h.set("w", state.winter);
@@ -187,7 +189,7 @@ function buildControls() {
     scene.setSnow(state.snow);
     writeHash();
   });
-  for (const key of ["roads", "trails"]) {
+  for (const key of ["roads", "trails", "routes"]) {
     $(key).addEventListener("change", (e) => {
       state[key] = e.target.checked;
       setLines();
@@ -228,6 +230,9 @@ function syncControls() {
   $("snow").checked = state.snow;
   $("roads").checked = state.roads;
   $("trails").checked = state.trails;
+  $("routes").checked = state.routes;
+  $("routes-toggle").hidden = state.peak !== "baldy";
+  $("route-note").hidden = !routesOn();
   for (const b of document.querySelectorAll("#winters button")) b.setAttribute("aria-checked", b.dataset.key === state.winter);
   for (const b of document.querySelectorAll(".index li button")) b.setAttribute("aria-current", b.dataset.slug === state.peak);
   $("region-link").setAttribute("aria-current", !state.peak);
@@ -272,8 +277,6 @@ function dropTextures(place) {
   }
 }
 
-// line widths are in canvas pixels, so sheets shown much smaller than their canvas get bolder lines
-const LINE_SCALE = { region: 2.2, peak: 2.5, detail: 2.5 };
 let lines = null;
 let linesData = null;
 
@@ -283,25 +286,30 @@ function drapeLines() {
   if (!texCache.has(key)) {
     const w = place.kind === "region" ? 4096 : 2048;
     const h = Math.round((w * (place.bbox[3] - place.bbox[1])) / (place.bbox[2] - place.bbox[0]));
-    const canvas = lines.draw(place.bbox, w, h, LINE_SCALE[place.kind]);
+    const canvas = lines.draw(place.bbox, w, h);
     texCache.set(key, canvas && scene.finishTexture(new THREE.CanvasTexture(canvas), THREE.NoColorSpace));
   }
   scene.setLines(texCache.get(key));
   tiles?.setLines(lines);
 }
 
-// the lines file is only fetched the first time either switch is turned on
+// the routes all start from Mt. Baldy's closure, so they only show on its own sheet and close-ups
+function routesOn() {
+  return state.routes && state.peak === "baldy";
+}
+
+// the line files are only fetched the first time one of the switches is turned on
 async function setLines() {
-  scene.showLines(state.roads, state.trails);
+  scene.showLines(state.roads, state.trails, routesOn());
   writeHash();
   syncControls();
-  if (!state.roads && !state.trails) return;
+  if (!state.roads && !state.trails && !routesOn()) return;
   const place = current;
   try {
-    lines ||= new Lines(await (linesData ||= getJSON("lines.json")));
+    lines ||= new Lines(await (linesData ||= Promise.all([getJSON("lines.json"), getJSON("routes.json")])));
   } catch (err) {
     linesData = null;
-    status(`Couldn't load the trails and roads (${err.message}).`, true);
+    status(`Couldn't load the trails, roads and routes (${err.message}).`, true);
     return;
   }
   if (place === current) drapeLines();
@@ -312,7 +320,7 @@ const LAYER_SOURCE = { imagery: "USGS satellite imagery", topo: "the USGS topo m
 async function setLayer(key) {
   state.layer = key;
   scene.setLayer(key);
-  tiles?.setLayer(key === "imagery" || key === "topo" ? key : null);
+  tiles?.setLayer(key);
   writeHash();
   syncControls();
   if (!LAYER_SOURCE[key]) {
@@ -337,8 +345,7 @@ async function setLayer(key) {
 function setOverprint(key) {
   state.over = key;
   scene.setOverprint(key);
-  $("clock").hidden = key !== "freeze";
-  if (key !== "freeze") setClock(false);
+  $("clock").classList.toggle("thaw", key === "freeze");
   writeHash();
   syncControls();
 }
@@ -466,7 +473,7 @@ function buildClock() {
     if (clock.running) stop();
     clockIcon();
   });
-  $("clock").hidden = state.over !== "freeze";
+  $("clock").classList.toggle("thaw", state.over === "freeze");
   setHour(clock.hour);
 }
 
@@ -623,7 +630,7 @@ function updateMarkers() {
   const boxes = shown.map((m) => ({ x0: m.s.x - 6, x1: m.s.x + 6, y0: m.s.y - 10, y1: m.s.y }));
   // the map furniture in the frame counts as taken ground too
   const frame = $("frame").getBoundingClientRect();
-  for (const id of ["scale", "exag", "sheet-note", "north"]) {
+  for (const id of ["scale", "exag", "sheet-note", "mapctl", "clock"]) {
     const r = $(id).getBoundingClientRect();
     if (r.width) boxes.push({ x0: r.left - frame.left, x1: r.right - frame.left, y0: r.top - frame.top, y1: r.bottom - frame.top });
   }
@@ -673,6 +680,61 @@ function updateMarkers() {
 }
 
 const NICE = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000];
+// the notice takes itself down when the order runs out, and stays hidden once dismissed
+const CLOSURE_ENDS = new Date(2027, 4, 1);
+
+function buildClosure() {
+  const key = "closure-05-01-26-15-hidden";
+  let dismissed = false;
+  try {
+    dismissed = localStorage.getItem(key) === "1";
+  } catch {
+    // storage can be blocked; the notice then shows on every visit
+  }
+  $("closure").hidden = dismissed || Date.now() >= CLOSURE_ENDS;
+  $("closure-hide").addEventListener("click", () => {
+    $("closure").hidden = true;
+    try {
+      localStorage.setItem(key, "1");
+    } catch {
+      // as above
+    }
+  });
+}
+
+const TILT_3D = THREE.MathUtils.degToRad(58);
+
+function lookingDown() {
+  return scene.controls.getPolarAngle() < THREE.MathUtils.degToRad(12);
+}
+
+// the buttons move the camera the way a drag would, so on the ranges map they count as roaming
+function swing(to) {
+  roamed = current?.kind === "region";
+  scene.swing(to);
+}
+
+function buildViewButtons() {
+  const c = scene.controls;
+  const zoom = (k) => swing({ distance: THREE.MathUtils.clamp(c.getDistance() * k, c.minDistance, c.maxDistance) });
+  $("view-north").addEventListener("click", () => swing({ azimuth: 0 }));
+  $("view-tilt").addEventListener("click", () => swing({ polar: lookingDown() ? TILT_3D : 0.001 }));
+  $("view-in").addEventListener("click", () => zoom(0.6));
+  $("view-out").addEventListener("click", () => zoom(1 / 0.6));
+}
+
+// the tilt button names the view it switches to
+let downShown = null;
+function updateTilt() {
+  const down = lookingDown();
+  if (down === downShown) return;
+  downShown = down;
+  const b = $("view-tilt");
+  b.textContent = down ? "3D" : "2D";
+  b.title = down ? "3D: tilt the view" : "2D: look straight down";
+  b.setAttribute("aria-label", b.title);
+}
+
 function updateScale() {
   const mpp = scene.metresPerPixel();
   const want = mpp * 110;
@@ -683,6 +745,7 @@ function updateScale() {
 }
 
 let tiles = null;
+let baked;
 let tileErrorAt = -Infinity;
 let tileNote = "";
 // true once the camera has been moved off the overview by hand or by a link
@@ -696,7 +759,7 @@ function tileReport(kind, err) {
   }
   if (performance.now() - tileErrorAt < 20000) return;
   tileErrorAt = performance.now();
-  const what = kind === "terrain" ? "sharper terrain" : LAYER_SOURCE[kind];
+  const what = kind === "terrain" ? "sharper terrain" : LAYER_SOURCE[kind] || "the lidar shading";
   tileNote = `Couldn't load ${what} for part of this view (${err.message}). It stays coarser there for now.`;
   status(tileNote, true);
 }
@@ -755,11 +818,12 @@ async function showPlace(place, cam) {
   const region = place.kind === "region";
   scene.setControls(region ? "map" : "orbit");
   scene.fogMin = region ? 16000 : 0;
-  if (region) {
-    scene.controls.minDistance = 900;
-    tiles = new Tiles(scene, place, tileReport);
+  if (region) scene.controls.minDistance = 400;
+  // the close-ups are already finer than any tile
+  if (place.kind !== "detail") {
+    tiles = new Tiles(scene, place, tileReport, baked);
     tiles.changed = liftMarkers;
-    scene.roam = roam;
+    scene.roam = region ? roam : () => tiles.update();
   }
   placeMarkers();
   showExag(place.exag);
@@ -1415,7 +1479,12 @@ function biggestStormDay(w) {
 
 async function boot() {
   try {
-    [meta, model] = await Promise.all([getJSON("site.json"), getJSON("model.json")]);
+    let detail;
+    [meta, model, detail] = await Promise.all([getJSON("site.json"), getJSON("model.json"), getJSON("detail/index.json")]);
+    baked = {
+      parents: new Set(detail.tiles.map(([x, y]) => `${detail.zoom}/${x}/${y}`)),
+      url: (t, ending) => `${BASE}data/detail/${t.z}/${t.x}/${t.y}${ending}`,
+    };
     const raw = await getJSON("winters.json");
     winters = Object.fromEntries(raw.map((r) => [r.key, new Winter(r, meta)]));
   } catch (err) {
@@ -1455,10 +1524,13 @@ async function boot() {
     clearTimeout(rest);
     rest = setTimeout(writeHash, 400);
   });
+  buildViewButtons();
+  buildClosure();
   scene.onFrame(() => {
     tick();
     updateMarkers();
     updateScale();
+    updateTilt();
   });
   $("timeline").addEventListener("keydown", (e) => {
     if (e.key === "Home") setDay(0);
@@ -1489,6 +1561,7 @@ async function boot() {
       } else if (step.peak) {
         if (state.peak !== step.peak || state.view) await goPeak(step.peak);
       } else if (state.peak || !current || roamed) await goRegion();
+      if (step.over !== "freeze") setClock(false);
       setOverprint(step.over);
       setLayer(step.layer || "relief");
       strip.setWinter(winters[step.winter], viewBands());
