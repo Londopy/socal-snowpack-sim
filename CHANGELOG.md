@@ -49,7 +49,8 @@ what appears on its GitHub release page.
 - A Trailheads, parking, camps switch: trailheads, parking by them, campsites, picnic sites, huts and ranger stations
   from OpenStreetMap, each with a small symbol.
 - A Named peaks switch: the summits the USGS has a name for, with their heights, not only the 34 modelled.
-- Going between two peaks more than about 10 km apart, snow sweeps down over the map while it changes.
+- Going between two peaks more than about 10 km apart, a drawn hazard sweeps over the map while it changes: a storm
+  slab, wind slab, wet loose slide, persistent slab, cornice fall, rockfall or sun glare, picked at random and named.
 
 ### Changed
 
