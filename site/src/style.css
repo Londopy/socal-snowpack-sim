@@ -290,7 +290,7 @@ h2, legend {
 .marker.found { pointer-events: none; cursor: default; color: #b23c25; z-index: 2; }
 .marker.found::after { border-bottom-color: #b23c25; }
 .marker.found.place::after { box-shadow: 0 0 0 2px #b23c25; }
-.marker.found span { visibility: visible; }
+.marker.found.nolabel span { visibility: visible; }
 .marker span::after {
   content: "";
   position: absolute;
@@ -766,6 +766,8 @@ table.peaks tbody tr:hover { background: var(--red-soft); }
   .tools { grid-column: 1; grid-row: auto; flex-wrap: wrap; }
   .search { flex: 1 1 100%; }
   .search input, .search ul { width: 100%; }
+  /* iOS zooms the page when a field with smaller type takes the focus */
+  .search input { font-size: 16px; }
   .sub { font-size: 14px; }
   .frame { margin: 0 10px; }
   .strip { grid-template-columns: 1fr; gap: 8px; padding: 10px 16px; }
