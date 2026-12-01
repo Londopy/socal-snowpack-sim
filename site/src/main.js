@@ -16,6 +16,10 @@ import { Strip, weatherLine } from "./strip.js";
 import { renderFindings } from "./findings.js";
 import { aboutHTML } from "./about.js";
 import { Tour } from "./tour.js";
+import { buildSearch } from "./search.js";
+import { PathLayer, metresBetween } from "./path.js";
+import { buildMeasure } from "./measure.js";
+import { buildTrack } from "./track.js";
 import { sunAt, sunSamples, sunTimes, tempAt, clockLabel, timeLabel } from "./sun.js";
 import { SUN_SAMPLES } from "./shaders.js";
 import { Slide } from "./slide.js";
@@ -53,7 +57,7 @@ const OVERPRINTS = [
   { key: "freeze", name: "Freeze-thaw", sw: "repeating-linear-gradient(45deg, var(--ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, var(--ink) 0 1px, transparent 1px 4px)" },
 ];
 
-const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, ski: false, summits: false, places: false, closure: false, cam: null, winter: "typical", day: null };
+const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, ski: false, summits: false, places: false, incidents: false, closure: false, cam: null, winter: "typical", day: null };
 let meta;
 let winters;
 let model;
@@ -62,6 +66,9 @@ let roses;
 let sweep;
 let strip;
 let tour;
+let paths;
+let measure;
+let track;
 let current;
 let loadToken = 0;
 let abort = null;
@@ -88,7 +95,10 @@ function readHash() {
   state.ski = h.get("k") === "1";
   state.summits = h.get("n") === "1";
   state.places = h.get("a") === "1";
-  state.closure = h.get("z") === "1";
+  state.incidents = h.get("i") === "1";
+  // the routes exist to stay outside the closed area, so a link with them on shows it too
+  // unless it says otherwise
+  state.closure = h.has("z") ? h.get("z") === "1" : state.routes && state.peak === "baldy";
   const cam = (h.get("c") || "").split("_");
   if (cam.length === 5 && cam.every((v) => v !== "" && Number.isFinite(Number(v)))) state.cam = cam.map(Number);
   if (["bowl", "flow"].includes(h.get("v"))) state.view = h.get("v");
@@ -113,7 +123,9 @@ function writeHash() {
     if (state.ski) h.set("k", "1");
     if (state.summits) h.set("n", "1");
     if (state.places) h.set("a", "1");
+    if (state.incidents) h.set("i", "1");
     if (state.closure) h.set("z", "1");
+    else if (routesOn()) h.set("z", "0");
     if (state.view) h.set("v", state.view);
     if (roamed && current?.kind === "region") h.set("c", camString());
     h.set("w", state.winter);
@@ -214,9 +226,12 @@ function buildControls() {
   for (const key of ["roads", "trails", "routes", "ski"]) {
     $(key).addEventListener("change", (e) => {
       state[key] = e.target.checked;
+      // the routes come with the area they avoid, which its own switch can then take away
+      if (key === "routes" && routesOn()) state.closure = true;
       setLines();
     });
   }
+  $("closure-switch").addEventListener("change", (e) => showClosure(e.target.checked));
   const wb = $("winters");
   for (const w of Object.values(winters)) {
     const b = document.createElement("button");
@@ -258,8 +273,12 @@ function syncControls() {
   $("summits").checked = state.summits;
   $("places").checked = state.places;
   $("place-key").hidden = !state.places;
-  // pressed whenever the hatching is up, which the Routes switch can also bring about
+  $("incidents").checked = state.incidents;
+  $("incident-key").hidden = !state.incidents;
+  if (!state.incidents && incidentAt != null) showIncident(null);
   $("closure-show").setAttribute("aria-pressed", closureOn());
+  $("closure-switch").checked = closureOn();
+  $("closure-toggle").hidden = Date.now() >= CLOSURE_ENDS;
   $("closure-key").hidden = !closureOn();
   $("ski-key").hidden = !state.ski;
   $("sun-key").hidden = state.layer !== "sun";
@@ -312,12 +331,14 @@ function dropTextures(place) {
 // names of the closed ski areas, from ski.json once the switch has been on
 let skiAreas = [];
 
-// more names for the map, each kind from one file fetched the first time its switch is on:
-// every other named summit, and trailheads, campsites and the like
+// more marks for the map, each kind from one file fetched the first time its switch is on:
+// every other named summit, trailheads, campsites and the like, and avalanches on record
 const EXTRAS = {
   summits: { what: "the named peaks", rows: [] },
   places: { what: "the trailheads and campsites", rows: [] },
+  incidents: { what: "the recorded avalanches", rows: [] },
 };
+const NAMED = ["summits", "places"];
 const PLACE_NAMES = { trailhead: "Trailhead", parking: "Parking", camp: "Campsite", picnic: "Picnic site", hut: "Hut", ranger: "Ranger station" };
 
 async function showExtras(name) {
@@ -328,7 +349,7 @@ async function showExtras(name) {
     try {
       const file = await (x.data ||= getJSON(`${name}.json`));
       x.rows = file[name];
-      // only the places file sorts its rows into kinds; the empty list marks the other as loaded
+      // only the places file sorts its rows into kinds; the empty list marks the others as loaded
       x.kinds = file.kinds || [];
     } catch (err) {
       x.data = null;
@@ -338,6 +359,113 @@ async function showExtras(name) {
   }
   if (current) placeMarkers();
 }
+
+// what the search box found last; it keeps its name on the map until the box is emptied
+let found = null;
+
+// every name the search box can find: the model's peaks at once, the rest from the files
+// behind the Named peaks and Trailheads switches
+let searchNote = "";
+async function searchRows(peaks) {
+  let summits;
+  let places;
+  try {
+    [summits, places] = await Promise.all(NAMED.map((name) => (EXTRAS[name].data ||= getJSON(`${name}.json`))));
+  } catch (err) {
+    for (const name of NAMED) if (!EXTRAS[name].kinds) EXTRAS[name].data = null;
+    searchNote = `Couldn't load the place names to search (${err.message}). The ${meta.peaks.length} peaks can still be found.`;
+    status(searchNote, true);
+    throw err;
+  }
+  // an earlier try's complaint, if it is still up
+  if (searchNote && $("status").textContent === searchNote) status("");
+  return [
+    ...peaks,
+    ...summits.summits.map(([name, lat, lon, ft]) => ({ name, kind: "summit", detail: `Summit, ${ft.toLocaleString()} ft`, lat, lon })),
+    ...places.places.filter(([, name]) => name).map(([kind, name, lat, lon]) => ({ name, kind: places.kinds[kind], detail: PLACE_NAMES[places.kinds[kind]], lat, lon })),
+  ];
+}
+
+function buildPlaceSearch() {
+  const peaks = meta.peaks.map((p) => ({ name: p.name, kind: "peak", detail: `Peak sheet, ${p.stats.summit_ft.toLocaleString()} ft`, slug: p.slug }));
+  buildSearch({
+    box: $("search-box"),
+    list: $("search-list"),
+    rows: peaks,
+    load: () => searchRows(peaks),
+    pick(row) {
+      closePanels();
+      found = row.slug ? null : row;
+      if (row.slug) goPeak(row.slug);
+      else {
+        if (current) placeMarkers();
+        lookAt([row.lat, row.lon, 6000, 0, 38]);
+      }
+    },
+    clear() {
+      found = null;
+      if (current) placeMarkers();
+    },
+  });
+}
+
+// the recorded avalanche whose account is open, as its place in the list
+let incidentAt = null;
+const LONG_DATE = new Intl.DateTimeFormat("en-US", { dateStyle: "long", timeZone: "UTC" });
+
+// some accounts give only the year
+function incidentDate(it) {
+  return it.date.length > 4 ? LONG_DATE.format(new Date(`${it.date}T00:00:00Z`)) : it.date;
+}
+
+// Open the account of one recorded avalanche, or close it with null. `go` takes the
+// three-ranges map to the spot; a click on a diamond does not need it
+function showIncident(i, go = false) {
+  const rows = EXTRAS.incidents.rows;
+  incidentAt = i;
+  $("incident-card").hidden = i == null;
+  for (const [key, m] of markers) {
+    if (key === `incident:${i}`) m.el.setAttribute("aria-current", "true");
+    else if (key.startsWith("incident:")) m.el.removeAttribute("aria-current");
+  }
+  if (i == null) return;
+  const it = rows[i];
+  $("incident-title").textContent = it.title;
+  $("incident-date").textContent = incidentDate(it);
+  $("incident-what").textContent = it.what;
+  $("incident-where").textContent = it.where;
+  const links = it.sources.flatMap((s, k) => {
+    const a = document.createElement("a");
+    a.href = s.url;
+    a.textContent = s.name;
+    return k ? [", ", a] : [a];
+  });
+  $("incident-sources").replaceChildren("Reported by ", ...links, ".");
+  $("incident-earlier").disabled = i === 0;
+  $("incident-later").disabled = i === rows.length - 1;
+  // a button that has just gone dead under the keyboard hands on to its opposite
+  if (document.activeElement?.disabled) $(i ? "incident-earlier" : "incident-later").focus();
+  // on a phone the card is under the map, out of sight of whatever opened it
+  $("incident-card").scrollIntoView({ block: "nearest" });
+  if (!go) return;
+  // where the card lies over the map, look a little west so the diamond comes out beside it
+  const aside = matchMedia("(min-width: 861px)").matches ? 0.008 : 0;
+  lookAt([it.lat, it.lon - aside, 5000, 0, 38]);
+}
+
+function buildIncidents() {
+  $("incident-earlier").addEventListener("click", () => showIncident(incidentAt - 1, true));
+  $("incident-later").addEventListener("click", () => showIncident(incidentAt + 1, true));
+  $("incident-close").addEventListener("click", () => showIncident(null));
+  // the latest first, since that is the one a visitor is likeliest to have heard of
+  $("incident-tour").addEventListener("click", () => {
+    const n = EXTRAS.incidents.rows.length;
+    if (n) showIncident(n - 1, true);
+    // not loaded: ask again, which says so if it fails
+    else showExtras("incidents");
+  });
+}
+
 // the canvases of lines the map can drape: roads, trails and routes in one, ski runs in
 // another and the closed area in a third
 const OVERLAYS = {
@@ -366,10 +494,18 @@ function routesOn() {
   return state.routes && state.peak === "baldy";
 }
 
-// The closed area is hatched when its button on the notice is on, and with the routes, which
-// exist to stay outside it. Never once the order has run out
+// The closed area is hatched while its switch in the legend is on, which the button on the
+// notice also works. Never once the order has run out
 function closureOn() {
-  return Date.now() < CLOSURE_ENDS && (state.closure || routesOn());
+  return Date.now() < CLOSURE_ENDS && state.closure;
+}
+
+// The switch in the legend only draws the hatching, like any other layer. The notice's button
+// also goes and looks at the area when it is off the sheet, out of view or a speck from far out
+function showClosure(on, go = false) {
+  state.closure = on;
+  setLines();
+  if (on && go && current && !closureInView()) lookAt(CLOSURE_VIEW);
 }
 
 // an overlay's files are only fetched the first time one of its switches is turned on
@@ -736,6 +872,19 @@ function placeMarkers() {
     box.append(b);
     markers.set(p.slug, { el: b, at });
   }
+  const foundAt = found && current.pos(found.lat, found.lon);
+  if (foundAt) {
+    const el = document.createElement("div");
+    const place = found.kind !== "summit";
+    el.className = `marker found${place ? ` place place-${found.kind}` : ""}`;
+    // ahead of every other name, so what was searched for is never the one left off
+    el.dataset.rank = 6e4;
+    const label = document.createElement("span");
+    label.textContent = found.name;
+    el.append(label);
+    box.append(el);
+    markers.set("found", { el, at: foundAt, place });
+  }
   if (state.places) {
     const { rows, kinds } = EXTRAS.places;
     rows.forEach(([kind, name, lat, lon], i) => {
@@ -751,6 +900,23 @@ function placeMarkers() {
       el.append(label);
       box.append(el);
       markers.set(`place:${i}`, { el, at, extra: true, place: true });
+    });
+  }
+  if (state.incidents) {
+    EXTRAS.incidents.rows.forEach((it, i) => {
+      const at = current.pos(it.lat, it.lon);
+      if (!at) return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "marker incident";
+      // ahead of the minor peaks, and of two at one spot the later ahead of the earlier
+      b.dataset.rank = 2.2e4 + i;
+      b.innerHTML = `<span>${it.date.slice(0, 4)}</span>`;
+      b.setAttribute("aria-label", `Recorded avalanche, ${incidentDate(it)}: ${it.title}`);
+      if (i === incidentAt) b.setAttribute("aria-current", "true");
+      b.addEventListener("click", () => showIncident(i));
+      box.append(b);
+      markers.set(`incident:${i}`, { el: b, at });
     });
   }
   if (state.summits) {
@@ -819,7 +985,7 @@ function updateMarkers() {
   const triangles = boxes.length;
   // the map furniture in the frame counts as taken ground too
   const frame = $("frame").getBoundingClientRect();
-  for (const id of ["scale", "exag", "sheet-note", "mapctl", "clock", "coords"]) {
+  for (const id of ["scale", "exag", "sheet-note", "mapctl", "clock", "coords", "map-keys", "pathbox"]) {
     const r = $(id).getBoundingClientRect();
     if (r.width) boxes.push({ x0: r.left - frame.left, x1: r.right - frame.left, y0: r.top - frame.top, y1: r.bottom - frame.top });
   }
@@ -896,19 +1062,7 @@ function buildClosure() {
   // is still a button to switch it off with
   $("closure").hidden = over || (dismissed && !state.closure);
   if (over) state.closure = false;
-  $("closure-show").addEventListener("click", () => {
-    state.closure = !state.closure;
-    setLines();
-    if (!state.closure || !current || closureInView()) return;
-    // off the sheet, out of view or a speck from far out, so go and look at it
-    if (current.kind !== "region") {
-      goRegion(true, CLOSURE_VIEW);
-      return;
-    }
-    const cam = camFrom(CLOSURE_VIEW);
-    roamed = true;
-    scene.fly(cam.pos, cam.target);
-  });
+  $("closure-show").addEventListener("click", () => showClosure(!state.closure, true));
   $("closure-hide").addEventListener("click", () => {
     $("closure").hidden = true;
     state.closure = false;
@@ -927,10 +1081,10 @@ function lookingDown() {
   return scene.controls.getPolarAngle() < THREE.MathUtils.degToRad(12);
 }
 
-// the buttons move the camera the way a drag would, so on the ranges map they count as roaming
-function swing(to) {
+// the buttons and keys move the camera the way a drag would, so on the ranges map they count as roaming
+function swing(to, duration) {
   roamed = current?.kind === "region";
-  scene.swing(to);
+  scene.swing(to, duration);
 }
 
 function buildViewButtons() {
@@ -940,6 +1094,64 @@ function buildViewButtons() {
   $("view-tilt").addEventListener("click", () => swing({ polar: lookingDown() ? TILT_3D : 0.001 }));
   $("view-in").addEventListener("click", () => zoom(0.6));
   $("view-out").addEventListener("click", () => zoom(1 / 0.6));
+}
+
+const KEY_MS = 200;
+const ARROWS = { ArrowUp: [0, 1], ArrowDown: [0, -1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] };
+
+// where the last key press is taking the camera, and the move that is taking it there
+let keyGoal = null;
+let keyMove = null;
+
+// One key press on the map: an arrow moves it a tenth of the way across the view, Shift with
+// an arrow turns or tilts it, + and - zoom. A press adds to the one still under way, so quick
+// taps all count, and a held key goes in quarter steps. False for a key that is not the map's
+function mapKey(e) {
+  const c = scene.controls;
+  const arrow = ARROWS[e.key];
+  const zoom = { "+": 0.7, "=": 0.7, "-": 1 / 0.7, _: 1 / 0.7 }[e.key];
+  if (!arrow && !zoom) return false;
+  const k = e.repeat ? 0.25 : 1;
+  const under = scene.tween && scene.tween === keyMove;
+  // read off the camera itself: the controls' own angles are a frame behind a move just made
+  const now = new THREE.Spherical().setFromVector3(scene.camera.position.clone().sub(c.target));
+  const goal = under ? keyGoal : { at: c.target.clone(), azimuth: now.theta, polar: now.phi, distance: now.radius };
+  if (zoom) goal.distance = THREE.MathUtils.clamp(goal.distance * zoom ** k, c.minDistance, c.maxDistance);
+  else if (e.shiftKey) {
+    goal.azimuth -= arrow[0] * k * THREE.MathUtils.degToRad(15);
+    goal.polar = THREE.MathUtils.clamp(goal.polar + arrow[1] * k * THREE.MathUtils.degToRad(10), 0.001, c.maxPolarAngle);
+  } else {
+    const step = goal.distance * 0.1 * k;
+    goal.at.x = THREE.MathUtils.clamp(goal.at.x + (arrow[0] * Math.cos(goal.azimuth) - arrow[1] * Math.sin(goal.azimuth)) * step, -current.width / 2, current.width / 2);
+    goal.at.z = THREE.MathUtils.clamp(goal.at.z - (arrow[0] * Math.sin(goal.azimuth) + arrow[1] * Math.cos(goal.azimuth)) * step, -current.depth / 2, current.depth / 2);
+    // on the ranges map the point in view rides the ground. A held key never lets the roaming
+    // code put it back there between moves, so the move has to take it there
+    if (current.kind === "region") goal.at.y = groundAt(goal.at.x, goal.at.z) * regionExag(goal.distance);
+  }
+  swing({ azimuth: goal.azimuth, polar: goal.polar, distance: goal.distance, move: goal.at.clone().sub(c.target) }, KEY_MS);
+  keyGoal = goal;
+  keyMove = scene.tween;
+  return true;
+}
+
+// The keys are the map's only while it was reached with the keyboard. After a click on it the
+// arrows go on stepping the day, as they do everywhere else
+function buildMapKeys() {
+  const map = scene.canvas;
+  const hold = (on) => {
+    map.classList.toggle("keys", on);
+    $("map-keys").hidden = !on;
+  };
+  map.addEventListener("focus", () => hold(map.matches(":focus-visible")));
+  map.addEventListener("blur", () => hold(false));
+  map.addEventListener("pointerdown", () => hold(false));
+  map.addEventListener("keydown", (e) => {
+    if (e.altKey || e.ctrlKey || e.metaKey || !current || !map.classList.contains("keys") || !mapKey(e)) return;
+    e.preventDefault();
+    e.stopPropagation();
+  });
+  // the peak list alone is three dozen tab stops ahead of the map
+  $("skip-map").addEventListener("click", () => map.focus());
 }
 
 // the tilt button names the view it switches to
@@ -1056,9 +1268,32 @@ function groundUnder(clientX, clientY) {
   return null;
 }
 
+// the name of the trail under the mouse, while trails are drawn and nothing is being dragged
+let trailTipUp = false;
+function trailTip(e, hit) {
+  const lines = OVERLAYS.lines.lines;
+  let name = null;
+  if (hit && lines && state.trails && !e.buttons && e.target === scene.canvas) {
+    const [lat, lon] = current.latLon(hit.x, hit.z);
+    const away = scene.camera.position.distanceTo(new THREE.Vector3(hit.x, hit.h * scene.uniforms.uExag.value, hit.z));
+    // seven pixels of ground at that distance, in the metres of the mercator map the lines are kept in
+    const pixel = (2 * away * Math.tan(THREE.MathUtils.degToRad(scene.camera.fov / 2))) / scene.canvas.clientHeight;
+    name = lines.nameNear(...merc(lat, lon), (7 * pixel) / Math.cos(THREE.MathUtils.degToRad(lat)));
+  }
+  const tip = $("tip");
+  if (name) {
+    tip.textContent = name;
+    tip.style.left = `${Math.min(e.clientX + 14, innerWidth - 290)}px`;
+    tip.style.top = `${e.clientY + 14}px`;
+  }
+  if (name || trailTipUp) tip.hidden = !name;
+  trailTipUp = Boolean(name);
+}
+
 // latitude, longitude and height under the mouse, written the way other map tools take them
 function showCoords(e) {
   const hit = e.pointerType === "mouse" && current ? groundUnder(e.clientX, e.clientY) : null;
+  trailTip(e, hit);
   $("coords").hidden = !hit;
   if (!hit) return;
   const [lat, lon] = current.latLon(hit.x, hit.z);
@@ -1073,6 +1308,47 @@ function showCoords(e) {
 function liftMarkers() {
   for (const m of markers.values()) m.at.y = groundAt(m.at.x, m.at.z);
   markersMoved = true;
+}
+
+// A point's place on the sheet in view, its height and how steep the ground is there, for
+// lines drawn on the map. Null off the sheet
+function groundFor(lat, lon) {
+  if (!current) return null;
+  const [mx, my] = merc(lat, lon);
+  const b = current.bbox;
+  if (mx < b[0] || mx > b[2] || my < b[1] || my > b[3]) return null;
+  const at = current.pos(lat, lon);
+  if (!at) return null;
+  const e = 10;
+  const rise = Math.hypot(groundAt(at.x + e, at.z) - groundAt(at.x - e, at.z), groundAt(at.x, at.z + e) - groundAt(at.x, at.z - e)) / (2 * e);
+  return { x: at.x, z: at.z, h: groundAt(at.x, at.z), slope: THREE.MathUtils.radToDeg(Math.atan(rise)) };
+}
+
+// lines on the map are read off the ground again when it sharpens, but tiles arrive in
+// bursts, so not for every one
+let retraceTimer = null;
+function retraceSoon() {
+  retraceTimer ||= setTimeout(() => {
+    retraceTimer = null;
+    measure.retrace();
+    track.retrace();
+  }, 400);
+}
+
+// Bring lines into view, each a list of [lat, lon], on the three-ranges map. With `stay`, a
+// peak sheet or close-up that holds all of them is left as it is
+function fitLines(lines, stay) {
+  const pts = lines.flat();
+  if (stay && current && current.kind !== "region" && pts.every(([lat, lon]) => groundFor(lat, lon))) return;
+  const lats = pts.map((p) => p[0]);
+  const lons = pts.map((p) => p[1]);
+  const lat = (Math.min(...lats) + Math.max(...lats)) / 2;
+  const lon = (Math.min(...lons) + Math.max(...lons)) / 2;
+  const across = metresBetween([lat, Math.min(...lons)], [lat, Math.max(...lons)]);
+  const up = metresBetween([Math.min(...lats), lon], [Math.max(...lats), lon]);
+  // with room to spare and a little to the west, since the cards cover the map's left side
+  const aside = matchMedia("(min-width: 861px)").matches ? (Math.max(...lons) - Math.min(...lons)) * 0.4 : 0;
+  lookAt([lat, lon - aside, THREE.MathUtils.clamp(fitDistance(across * 2, up * 1.5), 1500, 150000), 0, 20]);
 }
 
 async function showPlace(place, cam) {
@@ -1090,10 +1366,15 @@ async function showPlace(place, cam) {
   // the close-ups are already finer than any tile
   if (place.kind !== "detail") {
     tiles = new Tiles(scene, place, tileReport, baked);
-    tiles.changed = liftMarkers;
+    tiles.changed = () => {
+      liftMarkers();
+      retraceSoon();
+    };
     scene.roam = region ? roam : () => tiles.update();
   }
   placeMarkers();
+  measure.retrace();
+  track.retrace();
   for (const name in EXTRAS) if (state[name] && !EXTRAS[name].kinds) showExtras(name);
   showExag(place.exag);
   scene.setOverlay("lines", null);
@@ -1222,6 +1503,22 @@ async function loadPeak(p, covered) {
   renderFacts(p);
   syncControls();
   await scene.fly(cam.pos, cam.target, start ? 900 : 0);
+}
+
+// go and look at a spot on the three-ranges map, from whichever sheet is up.
+// The view is written the way the link keeps it: latitude, longitude, distance, heading, tilt
+function lookAt(view) {
+  if (current?.kind !== "region") return goRegion(true, view);
+  // a peak still loading would otherwise arrive and take the map away again. Its load is
+  // dropped, and with it any map layer that was on its way, which is asked for afresh
+  ++loadToken;
+  abort?.abort();
+  abort = new AbortController();
+  status("");
+  setLayer(state.layer);
+  const cam = camFrom(view);
+  roamed = true;
+  return scene.fly(cam.pos, cam.target);
 }
 
 function setTitle() {
@@ -1745,11 +2042,16 @@ function keys(e) {
   if (e.key === "Escape") {
     closePanels();
     if (tour.active) tour.end();
+    measure.stop();
+    showIncident(null);
     return;
   }
   if (!$("findings").hidden || !$("about").hidden) return;
   const n = Number(e.key);
-  if (n >= 1 && n <= LAYERS.length) {
+  if (e.key === "/") {
+    e.preventDefault();
+    $("search-box").focus();
+  } else if (n >= 1 && n <= LAYERS.length) {
     setLayer(LAYERS[n - 1].key);
   } else if (e.key === " " && !e.target.closest("button")) {
     e.preventDefault();
@@ -1804,6 +2106,8 @@ async function boot() {
   setDay(state.day);
   buildIndex();
   buildControls();
+  buildPlaceSearch();
+  buildIncidents();
   scene.setOverprint(state.over);
   scene.setSnow(state.snow);
   scene.setLayer(state.layer);
@@ -1821,7 +2125,10 @@ async function boot() {
     { passive: false },
   );
   $("frame").addEventListener("pointermove", showCoords);
-  $("frame").addEventListener("pointerleave", () => ($("coords").hidden = true));
+  $("frame").addEventListener("pointerleave", (e) => {
+    $("coords").hidden = true;
+    trailTip(e, null);
+  });
   // once the camera has come to rest, so the link is not rewritten on every frame of a drag
   let rest = null;
   scene.controls.addEventListener("change", () => {
@@ -1830,10 +2137,40 @@ async function boot() {
     rest = setTimeout(writeHash, 400);
   });
   buildViewButtons();
+  buildMapKeys();
+  paths = new PathLayer($("paths"));
+  measure = buildMeasure({
+    $,
+    map: scene.canvas,
+    layer: paths,
+    pointAt(x, y) {
+      const hit = current && groundUnder(x, y);
+      return hit ? current.latLon(hit.x, hit.z) : null;
+    },
+    // the ground under the cross, which on tilted terrain is not the point the view turns about
+    centre() {
+      const r = scene.canvas.getBoundingClientRect();
+      return this.pointAt(r.left + r.width / 2, r.top + r.height / 2);
+    },
+    ground: groundFor,
+  });
+  track = buildTrack({
+    $,
+    layer: paths,
+    ground: groundFor,
+    onMap(lat, lon) {
+      const [mx, my] = merc(lat, lon);
+      const b = meta.region.bbox;
+      return mx >= b[0] && mx <= b[2] && my >= b[1] && my <= b[3];
+    },
+    fit: fitLines,
+    status,
+  });
   buildClosure();
   scene.onFrame(() => {
     tick();
     updateMarkers();
+    paths.update(scene);
     updateScale();
     updateTilt();
     sunLayer();

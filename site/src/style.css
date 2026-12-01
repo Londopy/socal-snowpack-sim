@@ -54,6 +54,10 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 [hidden] { display: none !important; }
 * { scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
 
+/* out of sight until the keyboard reaches it, then over the page's top corner */
+.skip { position: fixed; z-index: 30; left: 8px; top: -60px; border: 1.5px solid var(--ink); background: var(--paper); padding: 6px 13px 5px; font: 600 13.5px var(--cond); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+.skip:focus-visible { top: 8px; }
+
 .sheet {
   height: 100dvh;
   display: grid;
@@ -129,6 +133,37 @@ h1 {
 .tools button:hover, .region-link:hover, .tour-nav button:hover, .close:hover, .winters button:hover { background: var(--ink); color: var(--paper); }
 .tools button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 
+.search { position: relative; display: flex; }
+.search input {
+  width: 240px;
+  border: 1.5px solid var(--ink);
+  border-radius: 0;
+  background: transparent;
+  padding: 5px 10px 4px;
+  font-size: 14.5px;
+}
+.search input::placeholder { color: var(--ink-2); opacity: 1; }
+.search ul {
+  position: absolute;
+  z-index: 9;
+  top: calc(100% + 4px);
+  left: 0;
+  width: max(100%, 330px);
+  margin: 0;
+  padding: 4px 0;
+  list-style: none;
+  background: var(--paper);
+  border: 1.5px solid var(--ink);
+}
+.search li { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 5px 10px; font-size: 14.5px; cursor: pointer; }
+.search li span:last-child { flex: none; font-size: 13px; color: var(--ink-2); }
+.search li[aria-selected="true"], .search li[aria-selected="true"] span:last-child { background: var(--ink); color: var(--paper); }
+.search li[aria-disabled="true"] { cursor: default; color: var(--ink-2); }
+@media (hover: hover) {
+  .search li:not([aria-disabled]):hover { background: var(--red-soft); }
+  .search li[aria-selected="true"]:hover { background: var(--ink); }
+}
+
 h2, legend {
   font: 600 13px var(--cond);
   letter-spacing: 0.14em;
@@ -174,6 +209,30 @@ h2, legend {
 }
 #map { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; cursor: grab; }
 #map:active { cursor: grabbing; }
+/* the map takes the arrow keys only when it was reached by keyboard, which main.js marks.
+   The ring is drawn inside the frame, which clips anything outside it */
+#map:focus-visible { outline: none; }
+#map.keys { outline: 2px solid var(--red); outline-offset: -4px; }
+/* above the scale bar and to the left of the day clock, where it has room to wrap */
+.map-keys { position: absolute; left: 12px; right: 284px; bottom: 84px; width: fit-content; margin: 0; padding: 3px 9px; background: var(--paper); border: 1px solid var(--rule); font-size: 12.5px; }
+.frame:has(.slide-ctl:not([hidden])) .map-keys { left: 110px; }
+
+/* lines drawn over the map. Like its markers they keep the map's own ink and paper in both themes */
+.paths { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.paths path { fill: none; stroke-linejoin: round; stroke-linecap: round; }
+.paths .measure .case { stroke: #f4f3ec; stroke-width: 5; }
+.paths .measure .line { stroke: #2b2a33; stroke-width: 2; stroke-dasharray: 1 5; }
+.paths .measure circle { fill: #f4f3ec; stroke: #2b2a33; stroke-width: 2; }
+.paths .track .case { stroke: #2b2a33; stroke-width: 6; }
+.paths .track .line { stroke: #ffd43b; stroke-width: 3; }
+.paths .dot { fill: #b23c25; stroke: #f4f3ec; stroke-width: 2; }
+.dropzone { position: absolute; inset: 10px; z-index: 5; margin: 0; display: grid; place-content: center; padding: 24px; border: 2px dashed #2b2a33; background: rgb(244 243 236 / 0.9); color: #2b2a33; font: 600 20px var(--cond); letter-spacing: 0.1em; text-transform: uppercase; text-align: center; pointer-events: none; }
+.frame.measuring #map { cursor: crosshair; }
+/* a click on a peak's name while measuring is a point on the line, not a trip to its sheet */
+.frame.measuring .marker { pointer-events: none; }
+/* where Enter puts a point, for measuring from the keyboard */
+.aim { display: none; position: absolute; left: 50%; top: 50%; width: 21px; height: 21px; translate: -50% -50%; pointer-events: none; background: linear-gradient(#2b2a33, #2b2a33) center / 100% 1.5px no-repeat, linear-gradient(#2b2a33, #2b2a33) center / 1.5px 100% no-repeat; filter: drop-shadow(0 0 1px #f4f3ec) drop-shadow(0 0 1px #f4f3ec); }
+.frame.measuring #map.keys ~ .aim { display: block; }
 
 .markers { position: absolute; inset: 0; pointer-events: none; }
 .marker {
@@ -236,6 +295,23 @@ h2, legend {
 .marker.ski { pointer-events: none; cursor: default; font-weight: 500; }
 .marker.ski::after { display: none; }
 .marker.ski span { padding-bottom: 2px; border-bottom: 2px dashed #e8590c; }
+/* a recorded avalanche: a red diamond with its year, and a button that opens the account */
+.marker.incident { color: #b23c25; padding-bottom: 15px; }
+.marker.incident::after, .k-incident { width: 8px; height: 8px; border: 1.5px solid #f4f3ec; background: #b23c25; rotate: 45deg; box-shadow: 0 0 0 1px #2b2a33; }
+.marker.incident::after { margin-left: -5.5px; bottom: 2px; }
+.marker.incident:hover::after, .marker.incident[aria-current="true"]::after { border-color: #f4f3ec; background: #2b2a33; }
+.marker.incident[aria-current="true"] { color: #2b2a33; }
+.k-incident { display: inline-block; flex: none; box-sizing: content-box; }
+.lines .k-incident { width: 8px; margin-left: 6px; }
+.incident-key .k-incident { width: 8px; margin: 0 9px 0 3px; vertical-align: 0; }
+.incident-key button { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; cursor: pointer; }
+.incident-key button:hover { color: var(--red); }
+.incident-date { font-weight: 600; }
+/* the place the search box went to: its name always shows, in the colour of the peak in view */
+.marker.found { pointer-events: none; cursor: default; color: #b23c25; z-index: 2; }
+.marker.found::after { border-bottom-color: #b23c25; }
+.marker.found.place::after { box-shadow: 0 0 0 2px #b23c25; }
+.marker.found.nolabel span { visibility: visible; }
 .marker span::after {
   content: "";
   position: absolute;
@@ -267,7 +343,7 @@ h2, legend {
   letter-spacing: 0.06em;
   cursor: pointer;
 }
-.mapctl button:not(.compass):hover { background: var(--ink); color: var(--paper); }
+.mapctl button:not(.compass):hover, .mapctl button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .mapctl button:not(.compass) svg { width: 14px; height: 14px; }
 .mapctl button:not(.compass) path { fill: currentColor; }
 #view-in { margin-bottom: -7.5px; }
@@ -344,6 +420,42 @@ h2, legend {
   font-size: 13.5px;
 }
 .slidebox h2 { font-size: 14px; margin-bottom: 4px; }
+/* cards beside the map's own buttons: lines drawn on the map, and the account of a recorded avalanche */
+.pathbox { grid-area: frame; align-self: start; justify-self: start; z-index: 3; margin: 13px 0 0 72px; width: min(296px, calc(100% - 86px)); max-height: calc(100% - 62px); overflow-y: auto; display: grid; gap: 8px; }
+.pathbox:not(:has(.pathcard:not([hidden]))) { display: none; }
+.pathcard { background: var(--paper); border: 1.5px solid var(--ink); padding: 9px 12px 10px; font-size: 13.5px; }
+.pathcard h2 { font-size: 14px; margin-bottom: 4px; }
+.pathcard p { margin: 0 0 8px; }
+.path-hint.keys-only { display: none; }
+.sheet:has(#map.keys) .path-hint.keys-only { display: block; }
+.path-stats { display: grid; grid-template-columns: 1fr auto; gap: 1px 12px; margin: 0 0 8px; }
+.path-stats dt { color: var(--ink-2); }
+.path-stats dd { margin: 0; text-align: right; }
+.path-chart svg { display: block; width: 100%; height: auto; overflow: visible; touch-action: pan-y; cursor: crosshair; }
+.path-chart .ground { fill: var(--ink); fill-opacity: 0.14; }
+.path-chart .top { fill: none; stroke: var(--ink); stroke-width: 1.5; stroke-linejoin: round; }
+.path-chart .base { stroke: var(--ink); stroke-width: 1; }
+.path-chart .cursor { stroke: var(--red); stroke-width: 1.5; }
+.path-chart p { margin: 3px 0 6px; font-size: 12.5px; }
+.path-note { color: var(--ink-2); font-size: 12.5px; line-height: 1.4; }
+.slope-key i { display: inline-block; width: 10px; height: 10px; margin: 0 4px 0 6px; vertical-align: -1px; }
+.slope-key i:first-child { margin-left: 0; }
+.path-nav { display: flex; gap: 6px; }
+.track-name { font-weight: 600; overflow-wrap: anywhere; }
+.k-track { display: inline-block; width: 22px; height: 3px; margin-right: 8px; vertical-align: 3px; background: #ffd43b; box-shadow: 0 0 0 1.5px #2b2a33; }
+.track-add { margin-top: 12px; }
+.track-add .note { margin-top: 5px; }
+.path-nav button, .track-add button {
+  border: 1.5px solid var(--ink);
+  background: transparent;
+  padding: 5px 10px 4px;
+  font: 600 12.5px var(--cond);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+.path-nav button:hover:not(:disabled), .track-add button:hover { background: var(--ink); color: var(--paper); }
+.path-nav button:disabled { opacity: 0.45; cursor: default; }
 .slidebox p { margin: 0 0 8px; }
 .slide-note { color: var(--ink-2); font-size: 12.5px; }
 .slide-result:empty { display: none; }
@@ -662,6 +774,7 @@ table.peaks tbody tr:hover { background: var(--red-soft); }
   .legend { padding-right: 20px; }
   .strip { padding-right: 20px; }
   .panel { left: 200px; }
+  .search input { width: 212px; }
   .tour-card { left: 220px; }
   .slidebox { width: 250px; font-size: 13px; }
 }
@@ -672,12 +785,17 @@ table.peaks tbody tr:hover { background: var(--red-soft); }
   .title { order: 1; }
   .frame { order: 2; height: 62dvh; flex: none; }
   /* on phones and tablets the tour card joins the page under the map, so it never covers the timeline */
-  .tour-card, .slidebox { order: 3; position: static; width: auto; margin: 10px 10px 0; }
+  .tour-card, .slidebox, .pathbox { order: 3; position: static; width: auto; margin: 10px 10px 0; }
+  .pathbox { max-height: none; }
   .strip { order: 4; }
   .legend { order: 5; }
   .index { order: 6; }
   .title { grid-template-columns: 1fr; padding: 14px 16px 10px; row-gap: 4px; }
-  .tools { grid-column: 1; grid-row: auto; justify-self: start; }
+  .tools { grid-column: 1; grid-row: auto; flex-wrap: wrap; }
+  .search { flex: 1 1 100%; }
+  .search input, .search ul { width: 100%; }
+  /* iOS zooms the page when a field with smaller type takes the focus */
+  .search input { font-size: 16px; }
   .sub { font-size: 14px; }
   .frame { margin: 0 10px; }
   .strip { grid-template-columns: 1fr; gap: 8px; padding: 10px 16px; }
@@ -705,6 +823,7 @@ table.peaks tbody tr:hover { background: var(--red-soft); }
   .scale { bottom: 80px; }
   .slide-ctl { bottom: 116px; }
   .exag { bottom: 80px; }
+  .map-keys { right: 12px; bottom: 112px; }
   /* the phone overview looks east, so the ranges' far end is the top-right corner;
      keep that corner for peak names and set the sheet note beside the north arrow */
   .sheet-note { top: 22px; right: auto; left: 62px; }

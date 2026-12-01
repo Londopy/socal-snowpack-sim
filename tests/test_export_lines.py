@@ -64,11 +64,81 @@ def test_fetch_paths_follows_pages_until_the_service_says_it_is_done(monkeypatch
     }
     asked = []
 
-    def page(layer, where, bbox, offset):
+    def page(layer, where, bbox, offset, fields):
         asked.append((layer, where, offset))
         return pages[offset]
 
     monkeypatch.setattr(el, "fetch_page", page)
     paths = el.fetch_paths(37, "1=1", (0, 0, 10, 10))
-    assert paths == [[[0, 0], [1, 1]], [[2, 2], [3, 3]], [[4, 4], [5, 5]], [[6, 6], [7, 7]]]
+    assert paths == [(None, [[0, 0], [1, 1]]), (None, [[2, 2], [3, 3]]), (None, [[4, 4], [5, 5]]), (None, [[6, 6], [7, 7]])]
     assert asked == [(37, "1=1", 0), (37, "1=1", 2)]
+
+
+def test_fetch_paths_gives_every_path_of_a_feature_its_name(monkeypatch):
+    page = {"features": [
+        {"attributes": {"name": "ICEHOUSE CANYON"}, "geometry": {"paths": [[[0, 0], [1, 1]], [[2, 2], [3, 3]]]}},
+        {"attributes": {"name": " "}, "geometry": {"paths": [[[4, 4], [5, 5]]]}},
+        {"attributes": {"name": None}, "geometry": {"paths": [[[6, 6], [7, 7]]]}},
+    ]}
+    monkeypatch.setattr(el, "fetch_page", lambda *a: page)
+    assert el.fetch_paths(37, "1=1", (0, 0, 10, 10), "objectid,name") == [
+        ("Icehouse Canyon", [[0, 0], [1, 1]]),
+        ("Icehouse Canyon", [[2, 2], [3, 3]]),
+        (None, [[4, 4], [5, 5]]),
+        (None, [[6, 6], [7, 7]]),
+    ]
+
+
+def test_tidy_name_sets_shouted_names_in_ordinary_capitals():
+    assert el.tidy_name("TELEGRAPH PEAK TRAIL") == "Telegraph Peak Trail"
+    assert el.tidy_name("MT. HILLYER") == "Mt. Hillyer"
+    assert el.tidy_name("TRAIL OF THE PHOENIX") == "Trail of the Phoenix"
+    assert el.tidy_name("HOT SPRINGS / GOAT TRAIL") == "Hot Springs / Goat Trail"
+    assert el.tidy_name("DEVIL'S SLIDE") == "Devil's Slide"
+    assert el.tidy_name("CLARK'S RANCH/SIBERIA CREEK") == "Clark's Ranch/Siberia Creek"
+    assert el.tidy_name("2N59 FOREST HWY RD") == "2N59 Forest Hwy Rd"
+    assert el.tidy_name("PCT PACIFICO MOUNTAIN") == "PCT Pacifico Mountain"
+    assert el.tidy_name("SANTIAGO 4X4 OHV TRAIL") == "Santiago 4X4 OHV Trail"
+    assert el.tidy_name("CAMP CREEK NRT") == "Camp Creek NRT"
+
+
+def test_tidy_name_leaves_a_name_already_in_mixed_case_alone():
+    assert el.tidy_name("Suicide Rock Trail") == "Suicide Rock Trail"
+    assert el.tidy_name("Cleghorn Trl") == "Cleghorn Trl"
+
+
+def test_tidy_name_mends_a_capital_after_an_apostrophe():
+    assert el.tidy_name("Wellman'S Cienega Trail") == "Wellman's Cienega Trail"
+
+
+def test_tidy_name_names_the_pacific_crest_trail_whatever_its_section():
+    assert el.tidy_name("PCT SECTION 33A") == "Pacific Crest Trail"
+    assert el.tidy_name("PCT SECTION 8") == "Pacific Crest Trail"
+
+
+def test_tidy_name_has_nothing_for_a_blank():
+    assert el.tidy_name(None) is None
+    assert el.tidy_name("  ") is None
+    assert el.tidy_name("Unnamed") is None
+
+
+def test_collect_ties_each_named_line_to_one_copy_of_its_name(monkeypatch):
+    bbox = (0.0, 0.0, 1000.0, 1000.0)
+    found = {
+        "road": [(None, [(10, 10), (500, 10)])],
+        # the first trail leaves the sheet and comes back, so it packs as two lines
+        "trail": [
+            ("Ridge Trail", [(10, 900), (400, 900), (1500, 900), (2000, 900), (1500, 500), (400, 500), (10, 500)]),
+            (None, [(10, 100), (500, 100)]),
+            ("Ridge Trail", [(10, 300), (500, 300)]),
+            ("Creek Trail", [(10, 200), (500, 200)]),
+        ],
+    }
+    monkeypatch.setattr(el, "SOURCES", [(31, "1=1", "road", "objectid"), (37, "1=1", "trail", "objectid,name")])
+    monkeypatch.setattr(el, "fetch_paths", lambda layer, where, box, fields: found["road" if layer == 31 else "trail"])
+    out = el.collect(bbox)
+    classes = [el.CLASSES[line[0]] for line in out["lines"]]
+    assert classes == ["road", "trail", "trail", "trail", "trail", "trail"]
+    assert out["names"] == ["Ridge Trail", "Creek Trail"]
+    pairs = list(zip(out["named"][0::2], out["named"][1::2], strict=True))
+    assert pairs == [(1, 0), (2, 0), (4, 0), (5, 1)]
