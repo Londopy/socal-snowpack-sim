@@ -53,6 +53,8 @@ what appears on its GitHub release page.
 - A Closed area switch in the legend turns the Mt. Baldy closure hatching on and off on any map, with or
   without the routes.
 - A search box that finds a peak, named summit, trailhead, campsite or the like by name and goes to it.
+- The map can be moved, turned, tilted and zoomed from the keyboard once it has the focus.
+- With Trails on, pointing at a trail shows its name.
 
 ### Changed
 

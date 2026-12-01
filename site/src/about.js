@@ -66,7 +66,8 @@ and runs courses.</p>
   map that has a name in OpenStreetMap. It knows only those lists, so a place missing from them is not found.</li>
   <li><b>Trails and roads:</b> the USGS National Map's transportation data: highways, connecting roads, Forest Service
   roads, 4WD roads and trails. City streets are left out. A line here does not mean a road or trail is open, maintained
-  or findable under snow.</li>
+  or findable under snow. With Trails on, pointing the mouse at a trail shows the name the USGS has for it; about a
+  quarter of them have none.</li>
   <li><b>Simulated snow and problems:</b> three winters from the repo's model (dry, typical and big: the 10th, 50th and 90th
   percentile of snowfall at 8,500-9,500 ft among its 400 simulated winters). The model works on 8 aspects and 5 elevation
   bands on a 38&deg; slope; the map blends those cells across the real slopes. Problems are only drawn on 30-50&deg;
@@ -96,7 +97,9 @@ and runs courses.</p>
 <h3>Keys</h3>
 <p>On the three-ranges map, drag to move, right-drag or two fingers to turn and tilt, and scroll or pinch to zoom toward
 the pointer. In a peak view, drag to orbit and right-drag or two fingers to pan. The buttons on the map turn it north up,
-switch between looking straight down and a tilted view, and zoom. Space plays and pauses, the arrow keys
+switch between looking straight down and a tilted view, and zoom. Tab to the map and the arrow keys move it, Shift
+with an arrow turns or tilts it, and + and - zoom; once you click the map the arrows go back to stepping the day.
+Space plays and pauses, the arrow keys
 step a day (Shift for a week), 1-7 switch map layers, / goes to the search box, Esc closes a panel or the tour.</p>
 
 <h3>Visit counts</h3>

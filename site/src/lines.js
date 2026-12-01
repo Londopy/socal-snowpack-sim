@@ -46,12 +46,21 @@ export class Lines {
     this.origin = sets[0].origin;
     this.buckets = new Map();
     this.lines = [];
+    // the classes that have names at all
+    this.named = new Set();
     for (const set of sets) {
       // metres from the first set's origin to this one's, east and south
       const east = set.origin[0] - this.origin[0];
       const south = this.origin[1] - set.origin[1];
       // a file can hold classes this set of lines does not draw
-      for (const raw of set.lines) if (style[set.classes[raw[0]]]) this.add(set.classes[raw[0]], raw, set.step, east, south);
+      const kept = set.lines.map((raw) => (style[set.classes[raw[0]]] ? this.add(set.classes[raw[0]], raw, set.step, east, south) : null));
+      // names point at lines by their place in the file
+      for (let i = 0; i < (set.named?.length ?? 0); i += 2) {
+        const line = kept[set.named[i]];
+        if (!line) continue;
+        line.name = set.names[set.named[i + 1]];
+        this.named.add(line.cls);
+      }
     }
   }
 
@@ -81,7 +90,40 @@ export class Lines {
         this.buckets.get(key).push(id);
       }
     }
-    this.lines.push({ cls, pts, box: [x0, y0, x1, y1] });
+    const line = { cls, pts, box: [x0, y0, x1, y1] };
+    this.lines.push(line);
+    return line;
+  }
+
+  // The name of the nearest line within `reach` metres of a web-mercator point, among the
+  // classes that carry names. Null if there is none, or if that line is one without a name:
+  // a nameless trail must not borrow its neighbour's
+  nameNear(mx, my, reach) {
+    const x = mx - this.origin[0];
+    const y = this.origin[1] - my;
+    let name = null;
+    let best = reach * reach;
+    for (let by = Math.floor((y - reach) / BUCKET_M); by <= Math.floor((y + reach) / BUCKET_M); by++) {
+      for (let bx = Math.floor((x - reach) / BUCKET_M); bx <= Math.floor((x + reach) / BUCKET_M); bx++) {
+        for (const id of this.buckets.get(`${bx},${by}`) || []) {
+          const line = this.lines[id];
+          const b = line.box;
+          if (!this.named.has(line.cls) || x < b[0] - reach || x > b[2] + reach || y < b[1] - reach || y > b[3] + reach) continue;
+          const p = line.pts;
+          for (let i = 2; i < p.length; i += 2) {
+            const dx = p[i] - p[i - 2];
+            const dy = p[i + 1] - p[i - 1];
+            const t = Math.max(0, Math.min(1, ((x - p[i - 2]) * dx + (y - p[i - 1]) * dy) / (dx * dx + dy * dy)));
+            const d = (x - p[i - 2] - t * dx) ** 2 + (y - p[i - 1] - t * dy) ** 2;
+            if (d <= best) {
+              best = d;
+              name = line.name ?? null;
+            }
+          }
+        }
+      }
+    }
+    return name;
   }
 
   // the lines crossing a web-mercator bbox, or null if there are none
