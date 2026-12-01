@@ -42,9 +42,13 @@ what appears on its GitHub release page.
   Summit, Bear Mountain, Snow Valley and Mt. Waterman, with abandoned lifts and the old Snow Forest runs dashed.
   The Palm Springs tramway is drawn as a lift.
 - The old runs of Kratka Ridge, traced from an aerial photo like Snow Forest's.
+- Kratka Ridge and Snow Forest are named on the map, with when they closed, while Ski runs is on.
+- A Named peaks switch: the summits the USGS has a name for, with their heights, not only the 34 modelled.
 
 ### Changed
 
+- The lidar hillshade layer is now Hillshade and works on the three-ranges map, shaded from the terrain there.
+  It used to be greyed out until a peak was open.
 - On the three-ranges map a drag now moves the map and a right-drag turns it. Peak views still orbit.
 - The three-ranges map eases from 2.2x vertical exaggeration to true scale as you zoom in.
 - The Mt. Baldy sheet is 10 km across instead of 7.2, so Devil's Backbone is on it as far as Baldy Notch.

@@ -17,8 +17,9 @@ and runs courses.</p>
   about 8 m. Around Mt. Baldy and Baldy Bowl a finer level is built into the site: USGS lidar terrain drawn at about 4 m,
   with a 1 m aerial photo and 1 m lidar shading. Peak views are true scale; the overview is stretched vertically so the ranges read, and eases back to true
   scale as you close in.</li>
-  <li><b>Lidar hillshade:</b> rendered by the USGS 3DEP elevation service, which uses 1 m lidar wherever it has been flown.
-  The painted relief borrows its fine detail.</li>
+  <li><b>Hillshade:</b> in a peak view, the lidar hillshade rendered by the USGS 3DEP elevation service, which uses 1 m
+  lidar wherever it has been flown; the painted relief borrows its fine detail. On the three-ranges map only the ground
+  round Mt. Baldy has a lidar image, so elsewhere the same grey shading is worked out from the terrain on screen.</li>
   <li><b>Satellite and topo:</b> USGS National Map imagery and topo basemaps, loaded live.</li>
   <li><b>Routes</b> (on the Mt. Baldy sheet): approaches that stay outside the Mt. Baldy area closure, Forest Order
   05-01-26-15, in effect Dec 1, 2026 to Apr 30, 2027 unless lifted early. They and the outline of the closed area come
@@ -30,7 +31,8 @@ and runs courses.</p>
   <li><b>Ski runs:</b> downhill runs and lifts from OpenStreetMap, coloured by the difficulty it gives them: Mountain
   High, Mt. Baldy, Snow Summit, Bear Mountain, Snow Valley and Mt. Waterman, plus the Palm Springs tramway. Dashed lines are lifts it marks abandoned,
   such as the Kratka Ridge single chair, and the old runs of Kratka Ridge and of Snow Forest above Big Bear Lake, which
-  are traced by eye along the cleared swaths in an aerial photo and only approximate. A run on the map is not a statement that an area is
+  are traced by eye along the cleared swaths in an aerial photo and only approximate. Those two are named on the map
+  with when they closed, as local history pages give it. A run on the map is not a statement that an area is
   open.</li>
   <li><b>Sun and shadows:</b> switch on the day clock and the terrain is lit from where the sun is at that hour on that
   date, with the shadows the ridges cast. The clock shows sunrise and sunset over a flat horizon and the sun's path
@@ -46,6 +48,10 @@ and runs courses.</p>
   not a measurement.</li>
   <li><b>Shadow detail:</b> shadows and hours of sun are worked out from each map's own height grid, so on the
   three-ranges map (about 130 m) they are soft and miss small features.</li>
+  <li><b>Named peaks:</b> the summits in the USGS Geographic Names Information System that fall on the map,
+  beside the 34 the model covers, each moved to the highest ground within 150 m of its listed point and given that
+  ground's height. Where the USGS lists a name at several points, only the highest is shown, and peaks with only an
+  unofficial name are not in its list. A name is not a route: nothing here says a peak can be reached or skied.</li>
   <li><b>Trails and roads:</b> the USGS National Map's transportation data: highways, connecting roads, Forest Service
   roads, 4WD roads and trails. City streets are left out. A line here does not mean a road or trail is open, maintained
   or findable under snow.</li>
@@ -94,6 +100,7 @@ here, the page title and your screen width.</p>
   domain.</li>
   <li>Ski runs and lifts: &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, under the
   Open Database License. That one data file keeps that licence.</li>
+  <li>Summit names: USGS Geographic Names Information System. Public domain.</li>
   <li>Trails and roads: USGS The National Map, National Transportation Dataset, built on U.S. Census Bureau TIGER/Line and
   U.S. Forest Service data. Public domain.</li>
   <li>Peak list cross-checked against the Sierra Club Hundred Peaks Section list.</li>
