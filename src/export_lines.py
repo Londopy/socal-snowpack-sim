@@ -63,14 +63,14 @@ def tidy_name(name):
     """A trail's name as it should read on the map, or None if it has none. The Forest
     Service's names come in capitals, and the Pacific Crest Trail as numbered sections."""
     name = " ".join((name or "").split())
-    if not name:
+    if not name or name.lower() == "unnamed":
         return None
     if re.fullmatch(r"PCT SECTION \w+", name):
         return "Pacific Crest Trail"
     if name.isupper():
         name = re.sub(r"[A-Z]+", lambda m: m.group().capitalize(), name)
         name = re.sub(r" (Of|The|And|To|At|In|On)(?= )", lambda m: m.group().lower(), name)
-        name = re.sub(r"\bPct\b", "PCT", name)
+        name = re.sub(r"\b(Pct|Nrt|Ohv)\b", lambda m: m.group().upper(), name)
     return re.sub(r"'S\b", "'s", name)
 
 
