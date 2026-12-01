@@ -289,6 +289,18 @@ h2, legend {
 .marker.ski { pointer-events: none; cursor: default; font-weight: 500; }
 .marker.ski::after { display: none; }
 .marker.ski span { padding-bottom: 2px; border-bottom: 2px dashed #e8590c; }
+/* a recorded avalanche: a red diamond with its year, and a button that opens the account */
+.marker.incident { color: #b23c25; padding-bottom: 15px; }
+.marker.incident::after, .k-incident { width: 8px; height: 8px; border: 1.5px solid #f4f3ec; background: #b23c25; rotate: 45deg; box-shadow: 0 0 0 1px #2b2a33; }
+.marker.incident::after { margin-left: -5.5px; bottom: 2px; }
+.marker.incident:hover::after, .marker.incident[aria-current="true"]::after { border-color: #f4f3ec; background: #2b2a33; }
+.marker.incident[aria-current="true"] { color: #2b2a33; }
+.k-incident { display: inline-block; flex: none; box-sizing: content-box; }
+.lines .k-incident { width: 8px; margin-left: 6px; }
+.incident-key .k-incident { width: 8px; margin: 0 9px 0 3px; vertical-align: 0; }
+.incident-key button { border: 0; background: none; padding: 0; font: inherit; color: var(--ink); text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; cursor: pointer; }
+.incident-key button:hover { color: var(--red); }
+.incident-date { font-weight: 600; }
 /* the place the search box went to: its name always shows, in the colour of the peak in view */
 .marker.found { pointer-events: none; cursor: default; color: #b23c25; z-index: 2; }
 .marker.found::after { border-bottom-color: #b23c25; }
@@ -402,7 +414,7 @@ h2, legend {
   font-size: 13.5px;
 }
 .slidebox h2 { font-size: 14px; margin-bottom: 4px; }
-/* cards for lines drawn on the map, beside the map's own buttons */
+/* cards beside the map's own buttons: lines drawn on the map, and the account of a recorded avalanche */
 .pathbox { grid-area: frame; align-self: start; justify-self: start; z-index: 3; margin: 13px 0 0 72px; width: min(296px, calc(100% - 86px)); max-height: calc(100% - 62px); overflow-y: auto; display: grid; gap: 8px; }
 .pathbox:not(:has(.pathcard:not([hidden]))) { display: none; }
 .pathcard { background: var(--paper); border: 1.5px solid var(--ink); padding: 9px 12px 10px; font-size: 13.5px; }

@@ -115,6 +115,7 @@
               <label class="toggle" title="Ski runs and lifts from OpenStreetMap"><input type="checkbox" id="ski" /> Ski runs</label>
               <label class="toggle" title="Summits the USGS has a name for, with their heights in feet, beside the 34 the model covers"><input type="checkbox" id="summits" /> Named peaks</label>
               <label class="toggle wide" title="Trailheads, parking by trailheads, named campsites and picnic sites, huts and ranger stations, from OpenStreetMap"><input type="checkbox" id="places" /> Trailheads, parking, camps</label>
+              <label class="toggle wide" title="Avalanches that someone reported, each with a link to the account. Not a full record"><input type="checkbox" id="incidents" /> Recorded avalanches <i class="k-incident" aria-hidden="true"></i></label>
               <label class="toggle" id="routes-toggle" hidden title="Routes that stay outside the Mt. Baldy closure, most traced by computer on a lidar model. Not GPS tracks and not for navigation"><input type="checkbox" id="routes" /> Routes <i class="k-route" aria-hidden="true"></i></label>
             </div>
             <p class="ski-key" id="ski-key" hidden>
@@ -135,6 +136,8 @@
               <span><i class="place-icon place-ranger" aria-hidden="true"></i>Ranger station</span>
               <span class="credit">&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></span>
             </p>
+            <p class="closure-key incident-key" id="incident-key" hidden><i class="k-incident" aria-hidden="true"></i>An avalanche with a published account, placed as near as the account allows. These are the few whose accounts were found and read, not a full record: most slides here are never reported.
+              <button type="button" id="incident-tour">Go through them</button></p>
             <div class="route-note" id="route-note" hidden>
               <h3>These lines are not GPS tracks</h3>
               <ul>
@@ -209,6 +212,18 @@
       </div>
 
       <div class="pathbox" id="pathbox">
+        <section class="pathcard" id="incident-card" hidden aria-labelledby="incident-title" aria-live="polite">
+          <h2 id="incident-title"></h2>
+          <p class="incident-date" id="incident-date"></p>
+          <p id="incident-what"></p>
+          <p class="path-note" id="incident-where"></p>
+          <p class="path-note" id="incident-sources"></p>
+          <div class="path-nav">
+            <button type="button" id="incident-earlier">Earlier</button>
+            <button type="button" id="incident-later">Later</button>
+            <button type="button" id="incident-close">Close</button>
+          </div>
+        </section>
         <section class="pathcard" id="measure" hidden aria-labelledby="measure-h">
           <h2 id="measure-h">Measure</h2>
           <p class="path-hint" id="measure-hint" aria-live="polite"></p>

@@ -71,6 +71,13 @@ and runs courses.</p>
   sun or the closure. The file is read by the page in your browser and is not sent anywhere; it is gone when you
   close or reload the page. Its climb and slope come from the map's terrain, not the heights your device logged,
   and a track that has been recorded says nothing about whether the ground under it is safe.</li>
+  <li><b>Recorded avalanches:</b> a red diamond marks an avalanche with a published account: a news report, a
+  sheriff's notice or an observation sent to the So Cal Snow Avalanche Center. Click one for what the account says
+  and a link to it. Each is placed as near as its account allows, which is often no nearer than a canyon or a face,
+  and its card says how it was placed. It is far from a full record. Most slides in these mountains are never
+  reported, and the map has only those whose accounts were found and read, so ground with no diamond is not ground
+  that has never slid. These are real events, apart from the simulated winters, and the model was not tuned to
+  them.</li>
   <li><b>Trails and roads:</b> the USGS National Map's transportation data: highways, connecting roads, Forest Service
   roads, 4WD roads and trails. City streets are left out. A line here does not mean a road or trail is open, maintained
   or findable under snow. With Trails on, pointing the mouse at a trail shows the name the USGS has for it; about a
