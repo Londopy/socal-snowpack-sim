@@ -12,9 +12,14 @@ permissions:
 
 jobs:
   pytest:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      # one platform failing should not hide what the other one does
+      fail-fast: false
       matrix:
+        # Windows is where the golden fixture was made and is checked bit for bit;
+        # Linux is where socal-snow runs the hourly model
+        os: [windows-latest, ubuntu-latest]
         # 3.11 is the floor (tomllib); 3.13 is what the model is developed on
         python: ["3.11", "3.13"]
     steps:
