@@ -54,6 +54,20 @@ def test_sun_slopes_wetter(runs):
     assert share[MID, S] > share[MID, N]
 
 
+def test_wet_days_match_the_daily_model(runs):
+    _, old, new = runs
+    # over every band and aspect: the hourly model resolves the sun, so it is wetter than the
+    # daily one on south slopes and drier on north ones, and no single scale matches both
+    a, b = days(old, "wet").mean(), days(new, "wet").mean()
+    assert abs(b - a) <= 0.15 * a, (a, b)
+
+
+def test_ice_days_on_shaded_slopes_match_the_daily_model(runs):
+    _, old, new = runs
+    a, b = ((o["ice"] > 0).sum(axis=1).mean(axis=0)[MID, N] for o in (old, new))
+    assert abs(b - a) <= 0.30 * a, (a, b)
+
+
 def test_wind_slab_is_lee(runs):
     _, _, new = runs
     w = days(new, "wind")[3]

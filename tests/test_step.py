@@ -284,3 +284,10 @@ def test_one_freezing_hour_ends_the_warm_run():
     s, _ = wet_by_day(5.0, 2.0, days=2)
     s, _ = run(s, [hour(0.0, h=3)])
     assert (s.warm_h == 0).all()
+
+
+def test_water_is_the_hours_melt_and_rain():
+    _, o = step(old_pack(300), hour(4.0, h=12), P)
+    assert o.water_mm[2, S] > o.water_mm[2, N] >= 0
+    _, o = step(old_pack(300), hour(1.0, h=2, precip=3.0, snow_level=4000.0), P)
+    assert o.water_mm[2, N] == pytest.approx(3.0)

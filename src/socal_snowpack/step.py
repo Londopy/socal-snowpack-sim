@@ -33,6 +33,7 @@ class Hourly:
     swe_mm: np.ndarray
     liquid_mm: np.ndarray
     runoff_mm: np.ndarray
+    water_mm: np.ndarray  # melt plus rain reaching the snow this hour
     cycle: np.ndarray
 
 
@@ -267,5 +268,5 @@ def step(s, f, p, horizon=None):
     surface = _surface(s, rain, runoff, scour, p)
     out = Hourly(storm=storm, wind=wind, wet=wet, persistent=pers, ice=(surface == ICE).astype(float),
                  surface=surface, snow_mm=snow, swe_mm=s.swe_mm.sum(axis=0),
-                 liquid_mm=top_value(s.liquid_mm, top(s)), runoff_mm=runoff, cycle=cycle)
+                 liquid_mm=top_value(s.liquid_mm, top(s)), runoff_mm=runoff, water_mm=water, cycle=cycle)
     return _age(s), out
