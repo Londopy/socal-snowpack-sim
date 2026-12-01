@@ -109,11 +109,11 @@ def runs_inside(pts, bbox):
         yield run
 
 
-def pack(pts, bbox, cls):
+def pack(pts, bbox, cls, classes=CLASSES):
     """One line as [class, x, y, dx, dy, ...] in steps from the sheet's north-west corner."""
     x0, _, _, y1 = bbox
     steps = [(round((x - x0) / STEP_M), round((y1 - y) / STEP_M)) for x, y in pts]
-    out = [CLASSES.index(cls), *steps[0]]
+    out = [classes.index(cls), *steps[0]]
     last = steps[0]
     for s in steps[1:]:
         if s == last:
