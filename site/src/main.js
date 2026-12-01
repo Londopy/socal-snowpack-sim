@@ -17,7 +17,7 @@ import { Tour } from "./tour.js";
 import { sunAt, clockLabel } from "./sun.js";
 import { Slide } from "./slide.js";
 import { Flow } from "./flow.js";
-import { evenCells, flagList, nextFlagged, peakCells } from "./flags.js";
+import { MIN_SHARE, evenCells, flagList, flaggedShare, nextWhere, peakCells } from "./flags.js";
 
 const BASE = import.meta.env.BASE_URL;
 const R = 6378137;
@@ -133,7 +133,10 @@ function buildIndex() {
       b.type = "button";
       b.dataset.slug = p.slug;
       b.innerHTML = `<span>${p.name}</span><span>${p.stats.summit_ft.toLocaleString()}</span>`;
-      b.addEventListener("click", () => goPeak(p.slug));
+      b.addEventListener("click", () => {
+        closePanels();
+        goPeak(p.slug);
+      });
       b.addEventListener("pointerenter", () => hoverPeak(p.slug, true));
       b.addEventListener("pointerleave", () => hoverPeak(p.slug, false));
       li.append(b);
@@ -141,7 +144,10 @@ function buildIndex() {
     }
     list.append(h, ul);
   }
-  $("region-link").addEventListener("click", () => goRegion());
+  $("region-link").addEventListener("click", () => {
+    closePanels();
+    goRegion();
+  });
 }
 
 function hoverPeak(slug, on) {
@@ -304,6 +310,7 @@ function viewBands() {
 }
 
 function setWinter(key) {
+  if (jumpNote && $("status").textContent === jumpNote) status("");
   state.winter = key;
   strip.setWinter(winters[key], viewBands());
   setDay(state.day);
@@ -740,7 +747,7 @@ function setTitle() {
   const i = meta.peaks.indexOf(p) + 1;
   $("sheet-note").textContent = `Sheet ${i} of ${meta.peaks.length} · ${p.area}`;
   $("sheet-title").textContent = p.name;
-  $("sheet-sub").textContent = `${p.stats.summit_ft.toLocaleString()} ft · ${p.stats.pct_30_45}% of the steep zone around the summit is 30-45° · steep terrain mostly faces ${p.stats.dominant_aspect}`;
+  $("sheet-sub").textContent = `${p.stats.summit_ft.toLocaleString()} ft · ${p.stats.pct_30_45}% of the steep zone around the summit is 30-45° · steep terrain most often faces ${p.stats.dominant_aspect}`;
   document.title = `${p.name} · SoCal Snowpack Sim`;
 }
 
@@ -900,7 +907,15 @@ async function goBowl() {
   if (token === loadToken && slideFor) playSlide();
 }
 
-// the model's read of the headwall: each problem averaged over the zone's own aspects and bands
+// the model's read of the headwall: each problem averaged over the zone's own aspects and
+// bands, taking the strongest slab if one is elevated and wet snow otherwise
+function zonePick(w, d) {
+  const value = (p) => bowlMeta.cells.reduce((sum, c) => sum + c.share * w.value(p, d, c.band, c.aspect), 0);
+  const slab = Object.keys(SLAB_NAMES).map((p) => ({ p, v: value(p) })).sort((x, y) => y.v - x.v)[0];
+  const wet = { p: "wet", v: value("wet") };
+  return slab.v >= meta.elevated ? slab : wet.v >= meta.elevated ? wet : null;
+}
+
 let slideFor = null;
 function planSlide() {
   const w = winters[state.winter];
@@ -908,10 +923,7 @@ function planSlide() {
   const key = `${state.winter}:${d}`;
   if (slide && slide.key !== key) dropSlide();
   const at = (p, c) => w.value(p, d, c.band, c.aspect);
-  const zoneValue = (p) => bowlMeta.cells.reduce((sum, c) => sum + c.share * at(p, c), 0);
-  const slab = Object.keys(SLAB_NAMES).map((p) => ({ p, v: zoneValue(p) })).sort((x, y) => y.v - x.v)[0];
-  const wet = { p: "wet", v: zoneValue("wet") };
-  const pick = slab.v >= meta.elevated ? slab : wet.v >= meta.elevated ? wet : null;
+  const pick = zonePick(w, d);
   const when = `${dayDate(d).label} of the simulated ${w.label.toLowerCase()}`;
   let plan = null;
   if (pick) {
@@ -1162,15 +1174,26 @@ function openPanel(id, button) {
 // from a day block in a peak's findings: that winter and day, with the problem drawn
 async function goDay({ winter, day, flag }) {
   closePanels();
-  stop();
-  if (state.view) await goPeak(state.peak);
+  stopPlay();
   status("");
+  if (state.view) {
+    await goPeak(state.peak);
+    // the peak didn't load, so its error stays up and the bowl stays as it was
+    if (state.view) return;
+  }
   state.day = day;
   setWinter(winter);
   setOverprint(flag.over);
 }
 
+function stopPlay() {
+  stop();
+  clock.running = false;
+  clockIcon();
+}
+
 // the next day a problem is flagged on the terrain in view, in the winter on the map
+let jumpNote = "";
 function jumpTo(key) {
   const flag = flagList(meta).find((f) => f.key === key);
   const w = winters[state.winter];
@@ -1184,14 +1207,18 @@ function jumpTo(key) {
     cells = peakCells(peakBy(state.peak).stats);
     where = peakBy(state.peak).name.replace(" (San Antonio)", "");
   }
-  const d = nextFlagged(w, flag, cells, state.day);
+  let hit = (o, d) => flaggedShare(o, flag, d, cells) >= MIN_SHARE;
+  // in the Bowl, land only on days the slide panel shows this problem
+  if (detail && key in PROBLEMS) hit = (o, d) => zonePick(o, d)?.p === key;
+  const d = nextWhere(w, state.day, (k) => hit(w, k));
   if (d == null) {
-    const others = Object.values(winters).filter((o) => o !== w && nextFlagged(o, flag, cells, -1) != null).map((o) => o.label.toLowerCase());
+    const others = Object.values(winters).filter((o) => o !== w && nextWhere(o, -1, (k) => hit(o, k)) != null).map((o) => o.label.toLowerCase());
     const elsewhere = others.length ? `The ${others.join(" and the ")} ${others.length === 1 ? "has" : "have"} some.` : "Neither do the other two winters.";
-    status(`No ${flag.name.toLowerCase()} days on ${where} in the ${w.label.toLowerCase()}. ${elsewhere}`);
+    jumpNote = `No ${flag.plural} on ${where} in the ${w.label.toLowerCase()}. ${elsewhere}`;
+    status(jumpNote);
     return;
   }
-  stop();
+  stopPlay();
   status("");
   if (!detail) setOverprint(flag.over);
   setDay(d);

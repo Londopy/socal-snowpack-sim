@@ -357,7 +357,7 @@ figure.rose { margin: 0; min-width: 0; }
 .facts dl { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; margin: 0; font-size: 14px; }
 .facts dt { color: var(--ink-2); }
 .facts dt button, .rose figcaption button { border: 0; background: none; padding: 0; font: inherit; color: inherit; text-align: left; cursor: pointer; }
-.facts dt button { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.facts dt button, .rose figcaption button { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
 .facts dt button:hover, .rose figcaption button:hover { color: var(--red); text-decoration: underline; text-decoration-color: var(--red); text-underline-offset: 3px; }
 .rose figcaption button { display: flex; align-items: center; gap: 6px; }
 .facts dd { margin: 0; text-align: right; }
@@ -455,7 +455,7 @@ figure.rose { margin: 0; min-width: 0; }
 .chart .lbl { font-size: 12.5px; fill: var(--ink); }
 .chart .hit { fill: transparent; cursor: crosshair; }
 .chart.wide { grid-column: 1 / -1; }
-.rankrow { display: grid; grid-template-columns: 10.5em minmax(0, 1fr) 8.5em; gap: 0 14px; align-items: center; font-size: 13.5px; margin-top: 6px; }
+.rankrow { display: grid; grid-template-columns: 10.5em minmax(0, 1fr) 10.5em; gap: 0 14px; align-items: center; font-size: 13.5px; margin-top: 6px; }
 .rankstrip { position: relative; height: 24px; background: linear-gradient(var(--rule), var(--rule)) center / 100% 1px no-repeat; }
 .rankstrip i { position: absolute; top: 5px; bottom: 5px; width: 1px; background: var(--ink); opacity: 0.45; }
 .rankstrip b { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1px; background: var(--red); }
@@ -474,7 +474,7 @@ figure.rose { margin: 0; min-width: 0; }
 .daygroup h4 { font: 600 14px var(--cond); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 2px; }
 .daygroup h4 span { font: 400 13px var(--body); letter-spacing: 0; text-transform: none; color: var(--red); margin-left: 8px; }
 .dayrow { display: grid; grid-template-columns: 10.5em minmax(0, 1fr) 4.2em; gap: 0 12px; align-items: end; font-size: 13.5px; }
-.daytrack { display: grid; grid-template-columns: repeat(167, minmax(0, 1fr)); align-items: end; height: 20px; border-bottom: 1px solid var(--ink); }
+.daytrack { display: grid; grid-template-columns: repeat(var(--days), minmax(0, 1fr)); align-items: end; height: 20px; border-bottom: 1px solid var(--ink); }
 .daytrack i { display: block; }
 .daytrack b { align-self: stretch; border-left: 1px solid var(--rule); }
 .daytrack u { align-self: stretch; justify-self: center; width: 2px; background: var(--red); }

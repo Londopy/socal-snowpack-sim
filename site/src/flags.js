@@ -1,16 +1,24 @@
 import { PROBLEMS } from "./winter.js";
+import { ftState } from "./roses.js";
 
 // a day counts for a place when at least this share of its steep terrain is flagged
 export const MIN_SHARE = 0.1;
 
-// the day tests model.py counts with: a problem at or above its elevated line, ice still
-// hard past the morning, a finished freeze-thaw cycle
+// problems and freeze-thaw use the tests model.py counts days with. Ice uses the map's test,
+// a surface that stays frozen all day, so a flagged day is one the map draws as ice
 export function flagList(meta) {
-  const problems = Object.entries(PROBLEMS).map(([key, name]) => ({ key, name, over: key, min: meta.elevated, color: `var(--p-${key})` }));
+  const problems = Object.entries(PROBLEMS).map(([key, name]) => ({
+    key,
+    name,
+    plural: `${name.toLowerCase()} days`,
+    over: key,
+    color: `var(--p-${key})`,
+    test: (w, d, b, a) => w.value(key, d, b, a) >= meta.elevated,
+  }));
   return [
     ...problems,
-    { key: "ice", name: "Refrozen ice", over: "freeze", min: 0.5, color: "var(--ink)" },
-    { key: "ft", name: "Freeze-thaw cycle", over: "freeze", min: 0.5, color: "var(--ink)" },
+    { key: "ice", name: "Ice all day", plural: "days of all-day ice", over: "freeze", color: "var(--ink)", test: (w, d, b, a) => ftState(w, d, b, a) === "ice" },
+    { key: "ft", name: "Freeze-thaw cycle", plural: "freeze-thaw cycles", over: "freeze", color: "var(--ink)", test: (w, d, b, a) => w.value("ft", d, b, a) >= 0.5 },
   ];
 }
 
@@ -30,7 +38,7 @@ export function evenCells(bands, aspects) {
 
 export function flaggedShare(winter, flag, d, cells) {
   let share = 0;
-  for (const c of cells) if (winter.value(flag.key, d, c.b, c.a) >= flag.min) share += c.w;
+  for (const c of cells) if (flag.test(winter, d, c.b, c.a)) share += c.w;
   return share;
 }
 
@@ -44,11 +52,15 @@ export function flaggedDays(winter, flag, cells) {
   return out;
 }
 
-// the next flagged day after `from`, wrapping round to the start of the winter
-export function nextFlagged(winter, flag, cells, from) {
+// the next day after `from` that passes, wrapping round to the start of the winter
+export function nextWhere(winter, from, test) {
   for (let k = 1; k <= winter.days; k++) {
     const d = (from + k) % winter.days;
-    if (flaggedShare(winter, flag, d, cells) >= MIN_SHARE) return d;
+    if (test(d)) return d;
   }
   return null;
+}
+
+export function nextFlagged(winter, flag, cells, from) {
+  return nextWhere(winter, from, (d) => flaggedShare(winter, flag, d, cells) >= MIN_SHARE);
 }
