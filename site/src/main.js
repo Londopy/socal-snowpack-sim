@@ -16,6 +16,7 @@ import { Strip, weatherLine } from "./strip.js";
 import { renderFindings } from "./findings.js";
 import { aboutHTML } from "./about.js";
 import { Tour } from "./tour.js";
+import { buildSearch } from "./search.js";
 import { sunAt, sunSamples, sunTimes, tempAt, clockLabel, timeLabel } from "./sun.js";
 import { SUN_SAMPLES } from "./shaders.js";
 import { Slide } from "./slide.js";
@@ -343,6 +344,56 @@ async function showExtras(name) {
   }
   if (current) placeMarkers();
 }
+
+// what the search box found last; it keeps its name on the map until the box is emptied
+let found = null;
+
+// every name the search box can find: the model's peaks at once, the rest from the same two
+// files as the switches
+let searchNote = "";
+async function searchRows(peaks) {
+  let summits;
+  let places;
+  try {
+    [summits, places] = await Promise.all(Object.keys(EXTRAS).map((name) => (EXTRAS[name].data ||= getJSON(`${name}.json`))));
+  } catch (err) {
+    for (const x of Object.values(EXTRAS)) if (!x.kinds) x.data = null;
+    searchNote = `Couldn't load the place names to search (${err.message}). The ${meta.peaks.length} peaks can still be found.`;
+    status(searchNote, true);
+    throw err;
+  }
+  // an earlier try's complaint, if it is still up
+  if (searchNote && $("status").textContent === searchNote) status("");
+  return [
+    ...peaks,
+    ...summits.summits.map(([name, lat, lon, ft]) => ({ name, kind: "summit", detail: `Summit, ${ft.toLocaleString()} ft`, lat, lon })),
+    ...places.places.filter(([, name]) => name).map(([kind, name, lat, lon]) => ({ name, kind: places.kinds[kind], detail: PLACE_NAMES[places.kinds[kind]], lat, lon })),
+  ];
+}
+
+function buildPlaceSearch() {
+  const peaks = meta.peaks.map((p) => ({ name: p.name, kind: "peak", detail: `Peak sheet, ${p.stats.summit_ft.toLocaleString()} ft`, slug: p.slug }));
+  buildSearch({
+    box: $("search-box"),
+    list: $("search-list"),
+    rows: peaks,
+    load: () => searchRows(peaks),
+    pick(row) {
+      closePanels();
+      found = row.slug ? null : row;
+      if (row.slug) goPeak(row.slug);
+      else {
+        if (current) placeMarkers();
+        lookAt([row.lat, row.lon, 6000, 0, 38]);
+      }
+    },
+    clear() {
+      found = null;
+      if (current) placeMarkers();
+    },
+  });
+}
+
 // the canvases of lines the map can drape: roads, trails and routes in one, ski runs in
 // another and the closed area in a third
 const OVERLAYS = {
@@ -382,14 +433,7 @@ function closureOn() {
 function showClosure(on, go = false) {
   state.closure = on;
   setLines();
-  if (!on || !go || !current || closureInView()) return;
-  if (current.kind !== "region") {
-    goRegion(true, CLOSURE_VIEW);
-    return;
-  }
-  const cam = camFrom(CLOSURE_VIEW);
-  roamed = true;
-  scene.fly(cam.pos, cam.target);
+  if (on && go && current && !closureInView()) lookAt(CLOSURE_VIEW);
 }
 
 // an overlay's files are only fetched the first time one of its switches is turned on
@@ -755,6 +799,19 @@ function placeMarkers() {
     b.addEventListener("pointerleave", () => hoverPeak(p.slug, false));
     box.append(b);
     markers.set(p.slug, { el: b, at });
+  }
+  const foundAt = found && current.pos(found.lat, found.lon);
+  if (foundAt) {
+    const el = document.createElement("div");
+    const place = found.kind !== "summit";
+    el.className = `marker found${place ? ` place place-${found.kind}` : ""}`;
+    // ahead of every other name, so what was searched for is never the one left off
+    el.dataset.rank = 6e4;
+    const label = document.createElement("span");
+    label.textContent = found.name;
+    el.append(label);
+    box.append(el);
+    markers.set("found", { el, at: foundAt, place });
   }
   if (state.places) {
     const { rows, kinds } = EXTRAS.places;
@@ -1208,6 +1265,22 @@ async function goPeak(slug) {
   renderFacts(p);
   syncControls();
   await scene.fly(cam.pos, cam.target, start ? 900 : 0);
+}
+
+// go and look at a spot on the three-ranges map, from whichever sheet is up.
+// The view is written the way the link keeps it: latitude, longitude, distance, heading, tilt
+function lookAt(view) {
+  if (current?.kind !== "region") return goRegion(true, view);
+  // a peak still loading would otherwise arrive and take the map away again. Its load is
+  // dropped, and with it any map layer that was on its way, which is asked for afresh
+  ++loadToken;
+  abort?.abort();
+  abort = new AbortController();
+  status("");
+  setLayer(state.layer);
+  const cam = camFrom(view);
+  roamed = true;
+  return scene.fly(cam.pos, cam.target);
 }
 
 function setTitle() {
@@ -1735,7 +1808,10 @@ function keys(e) {
   }
   if (!$("findings").hidden || !$("about").hidden) return;
   const n = Number(e.key);
-  if (n >= 1 && n <= LAYERS.length) {
+  if (e.key === "/") {
+    e.preventDefault();
+    $("search-box").focus();
+  } else if (n >= 1 && n <= LAYERS.length) {
     setLayer(LAYERS[n - 1].key);
   } else if (e.key === " " && !e.target.closest("button")) {
     e.preventDefault();
@@ -1790,6 +1866,7 @@ async function boot() {
   setDay(state.day);
   buildIndex();
   buildControls();
+  buildPlaceSearch();
   scene.setOverprint(state.over);
   scene.setSnow(state.snow);
   scene.setLayer(state.layer);

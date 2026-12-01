@@ -35,6 +35,10 @@
         <h1 id="sheet-title">SoCal Snowpack Sim</h1>
         <p class="sub" id="sheet-sub">34 ski-touring peaks in the San Gabriel, San Bernardino and San Jacinto Mountains. Real terrain, simulated winters. Pick a peak to fly in, or zoom in anywhere.</p>
         <nav class="tools" aria-label="Site">
+          <div class="search" role="search">
+            <input type="text" id="search-box" role="combobox" aria-label="Find a peak, trailhead or camp on the map" aria-expanded="false" aria-controls="search-list" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Find a peak, trailhead, camp" />
+            <ul id="search-list" role="listbox" aria-label="Places found" hidden></ul>
+          </div>
           <button type="button" id="open-tour">Tour</button>
           <button type="button" id="open-findings">Findings</button>
           <button type="button" id="open-about">About</button>

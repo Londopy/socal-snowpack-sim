@@ -52,6 +52,7 @@ what appears on its GitHub release page.
   West Baldy, which the USGS does not name, is added to them.
 - A Closed area switch in the legend turns the Mt. Baldy closure hatching on and off on any map, with or
   without the routes.
+- A search box that finds a peak, named summit, trailhead, campsite or the like by name and goes to it.
 
 ### Changed
 
