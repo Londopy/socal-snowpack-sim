@@ -32,6 +32,9 @@ REGION_ZOOM = 10
 REGION_W = 1024
 PEAK_ZOOM = 14
 HILLSHADE_PX = 2048
+# half-widths for sheets that need more room than the usual one. Mt. Baldy's reaches east to
+# Baldy Notch, so the whole Devil's Backbone ridge is on it
+WIDER_M = {"baldy": 5000.0}
 HILLSHADE_URL = "https://elevation.nationalmap.gov/arcgis/rest/services/3DEPElevation/ImageServer/exportImage"
 
 
@@ -107,14 +110,14 @@ def snap_summit(lat, lon):
     return unmerc(mx, my), float(elev[i, j])
 
 
-def fetch_hillshade(slug, bbox):
+def fetch_hillshade(slug, bbox, px):
     # the bbox is in the name so a moved window never reuses a misregistered image
     tag = "_".join("%d" % round(v) for v in bbox)
     cache = os.path.join(CACHE, f"{slug}_{tag}.jpg")
     if not os.path.exists(cache):
         q = urllib.parse.urlencode({
             "bbox": ",".join("%.2f" % v for v in bbox), "bboxSR": 3857, "imageSR": 3857,
-            "size": "%d,%d" % (HILLSHADE_PX, HILLSHADE_PX), "format": "jpg",
+            "size": "%d,%d" % (px, px), "format": "jpg",
             "renderingRule": json.dumps({"rasterFunction": "Hillshade Multidirectional"}),
             "f": "image"})
         with urllib.request.urlopen(HILLSHADE_URL + "?" + q, timeout=180) as r:
@@ -134,16 +137,19 @@ def export_peaks():
     peaks = []
     for slug, name, area, lat, lon, listed in PEAKS:
         (slat, slon), top = snap_summit(lat, lon)
-        half = HALF_WIDTH_M / math.cos(math.radians(slat))
+        half_m = WIDER_M.get(slug, HALF_WIDTH_M)
+        # a wider sheet gets more cells and pixels, so it is no coarser than the others
+        grid = round(GRID * half_m / HALF_WIDTH_M)
+        half = half_m / math.cos(math.radians(slat))
         cx, cy = merc(slat, slon)
         bbox = [cx - half, cy - half, cx + half, cy + half]
-        elev = sample_grid(*bbox, PEAK_ZOOM, GRID, GRID)
+        elev = sample_grid(*bbox, PEAK_ZOOM, grid, grid)
         terrarium_png(elev, os.path.join(OUT, "terrain", slug + ".png"))
-        fetch_hillshade(slug, bbox)
+        fetch_hillshade(slug, bbox, round(HILLSHADE_PX * half_m / HALF_WIDTH_M))
         print(f"{name:28s} {top * 3.28084:7.0f} ft  relief {elev.min():.0f}-{elev.max():.0f} m")
         peaks.append(dict(slug=slug, name=name, area=area, lat=round(slat, 5), lon=round(slon, 5),
-                          listed_ft=listed, bbox=[round(v, 1) for v in bbox], size_m=2 * HALF_WIDTH_M,
-                          grid=GRID, stats={k: v for k, v in stats[slug].items() if k not in ("name", "area")}))
+                          listed_ft=listed, bbox=[round(v, 1) for v in bbox], size_m=2 * half_m,
+                          grid=grid, stats={k: v for k, v in stats[slug].items() if k not in ("name", "area")}))
     return peaks
 
 
