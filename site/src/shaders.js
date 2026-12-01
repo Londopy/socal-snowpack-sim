@@ -208,17 +208,21 @@ void main() {
   vec3 shadow = srgb(vec3(0.31, 0.37, 0.53));
   vec3 col;
 
-  if (uLayer == 0 || !(uHasTex || uOwnTex)) {
+  if (uLayer == 3) {
+    // the lidar hillshade where a sheet or tile has one, else the same look from the terrain itself
+    float g = 0.1 + 0.9 * pow(shade, 0.9);
+    if (uOwnTex || uHasTex) {
+      float raw = uOwnTex ? texture2D(uTileTex, vUv).r : texture2D(uTex, suv).r;
+      g = pow(clamp((raw - 0.28) / 0.66, 0.0, 1.0), 1.15);
+    }
+    col = mix(srgb(vec3(0.17, 0.19, 0.26)), srgb(vec3(0.95, 0.95, 0.92)), g);
+  } else if (uLayer == 0 || !(uHasTex || uOwnTex)) {
     vec3 base = ramp(vElev);
     vec3 warm = mix(base, srgb(vec3(0.96, 0.88, 0.62)), smoothstep(0.62, 1.0, shade) * 0.4);
     float detail = 1.0;
     if (uOwnTex) detail = mix(1.0, texture2D(uTileTex, vUv).r * 1.45, 0.45);
     else if (uHasLidar) detail = mix(1.0, texture2D(uLidar, suv).r * 1.45, 0.45);
     col = mix(shadow, warm, 0.2 + 0.8 * lit) * detail;
-  } else if (uLayer == 3) {
-    float raw = uOwnTex ? texture2D(uTileTex, vUv).r : texture2D(uTex, suv).r;
-    float g = pow(clamp((raw - 0.28) / 0.66, 0.0, 1.0), 1.15);
-    col = mix(srgb(vec3(0.17, 0.19, 0.26)), srgb(vec3(0.95, 0.95, 0.92)), g);
   } else {
     vec3 t = uOwnTex ? texture2D(uTileTex, vUv).rgb : texture2D(uTex, suv).rgb;
     col = t * (0.72 + 0.42 * lit);
