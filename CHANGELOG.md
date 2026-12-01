@@ -33,6 +33,10 @@ what appears on its GitHub release page.
   outline of the closed area. They are traced, not GPS tracks, and marked as not for navigation.
 - A notice of the Mt. Baldy area closure (Forest Order 05-01-26-15) that takes itself down when the order ends.
 - A preview image and description when the site's link is shared.
+- The latitude, longitude and elevation under the mouse, shown on the map.
+- Optional ski runs and lifts from OpenStreetMap, coloured by difficulty, for Mountain High, Mt. Baldy, Snow
+  Summit, Bear Mountain, Snow Valley and Mt. Waterman, with abandoned lifts and the old Snow Forest runs dashed.
+  The Palm Springs tramway is drawn as a lift.
 
 ### Changed
 
@@ -44,6 +48,7 @@ what appears on its GitHub release page.
 
 - Trails and roads keep the same width on screen at every zoom. They used to swell into blobs or thin out as
   the map sharpened.
+- About uses the width of the panel on a wide screen instead of one narrow column.
 - Scrolling over a peak's name or the scale bar zooms the map. The wheel used to do nothing there.
 - The tour card no longer covers the winter timeline on phones and tablets, or the day line on desktop.
 
