@@ -3,7 +3,8 @@
 Names and positions are the USGS Geographic Names Information System's "Summit" features.
 GNIS points can sit well off the top, so each is moved to the highest ground within 150 m,
 which also gives its height. The 34 peaks the model covers are left out; the map already
-names them. Writes site/public/data/summits.json, highest first.
+names them. A few tops that GNIS has no name for are added from UNLISTED. Writes
+site/public/data/summits.json, highest first.
 
 Usage:  python src/export_summits.py        (after export_site.py)
 """
@@ -23,6 +24,9 @@ PAGE = 2000
 FT = 3.28084
 # a GNIS summit this close to one of the model's peaks is that peak under another name
 SAME_PEAK_M = 500.0
+# Tops with a name in common use that GNIS does not list, each with a point near the top.
+# West Baldy is the 9,988 ft top on the ridge west of Mt. San Antonio's summit
+UNLISTED = [("West Baldy", [(34.2872, -117.6536)])]
 
 
 def fetch_page(bbox, offset):
@@ -77,7 +81,7 @@ def main():
     south, west = unmerc(bbox[0], bbox[1])
     north, east = unmerc(bbox[2], bbox[3])
     summits = []
-    for name, points in fetch_summits(bbox):
+    for name, points in [*fetch_summits(bbox), *UNLISTED]:
         # the top is the highest of a name's points once each has been moved onto high ground
         (lat, lon), top = max((snap_summit(lat, lon) for lat, lon in points), key=lambda s: s[1])
         if not (south <= lat <= north and west <= lon <= east) or is_known((lat, lon), known):
@@ -85,8 +89,8 @@ def main():
         summits.append([name, round(lat, 5), round(lon, 5), round(top * FT)])
     summits.sort(key=lambda s: -s[3])
     with open(os.path.join(OUT, "summits.json"), "w", encoding="utf-8") as f:
-        json.dump(dict(source="USGS Geographic Names Information System", summits=summits), f, separators=(",", ":"),
-                  ensure_ascii=False)
+        json.dump(dict(source="USGS Geographic Names Information System", unlisted=[name for name, _ in UNLISTED],
+                       summits=summits), f, separators=(",", ":"), ensure_ascii=False)
     print(f"{len(summits)} summits, {summits[0][0]} {summits[0][3]} ft down to {summits[-1][0]} {summits[-1][3]} ft")
 
 
