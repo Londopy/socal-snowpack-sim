@@ -17,7 +17,7 @@ import numpy as np
 from PIL import Image
 
 from socal_snowpack import daily, solar, weather
-from socal_snowpack.grid import ASP_NAMES, BAND_EDGES_M, BAND_NAMES, MID, NDAYS, PROBLEMS
+from socal_snowpack.grid import ASP_NAMES, BAND_EDGES_M, BAND_NAMES, LAPSE, MID, NDAYS, PROBLEMS, Z_REF
 from socal_snowpack.params import load_params
 from socal_snowpack.peaks import PEAKS
 from socal_snowpack.terrain import HALF_WIDTH_M, fetch_tile, tile_xy
@@ -216,7 +216,7 @@ def main():
     meta = dict(
         days=NDAYS, aspects=ASP_NAMES, bands=BAND_NAMES,
         band_edges_m=BAND_EDGES_M.tolist(), elevated=p.levels.considerable, high=p.levels.high,
-        index_scale=100, region=region, peaks=peaks)
+        index_scale=100, z_ref_m=Z_REF, lapse_c_per_m=LAPSE, region=region, peaks=peaks)
     with open(os.path.join(OUT, "site.json"), "w") as f:
         json.dump(meta, f, separators=(",", ":"))
     with open(os.path.join(OUT, "model.json"), "w") as f:

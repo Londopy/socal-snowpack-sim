@@ -1,7 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { terrainGeometry } from "./terrain.js";
-import { vertex, fragment, skirtVertex, skirtFragment, LAYERS, OVERPRINTS } from "./shaders.js";
+import { vertex, fragment, skirtVertex, skirtFragment, sunHoursVertex, sunHoursFragment, LAYERS, OVERPRINTS } from "./shaders.js";
 
 const SUN_AZ = THREE.MathUtils.degToRad(315);
 const SUN_ALT = THREE.MathUtils.degToRad(40);
@@ -86,6 +86,7 @@ export class Scene {
       uMaskScale: { value: new THREE.Vector2(1, 1) },
       uMaskOffset: { value: new THREE.Vector2(0, 0) },
       uSheet: { value: new THREE.Vector4() },
+      uSunHours: { value: noLines },
       uHeights: { value: blank },
       uTop: { value: 0 },
     };
@@ -158,6 +159,7 @@ export class Scene {
     this.heights.needsUpdate = true;
     this.uniforms.uHeights.value = this.heights;
     this.uniforms.uTop.value = dem.max;
+    this.sheet = { width: widthM, depth: depthM, cols: dem.width, rows: dem.height };
     this.mesh = new THREE.Mesh(terrainGeometry(dem, widthM, depthM), this.material);
     this.skirt = new THREE.Mesh(skirtGeometry(dem, widthM, depthM), this.skirtMaterial);
     this.scene.add(this.mesh, this.skirt);
@@ -307,6 +309,45 @@ export class Scene {
         }
       };
     });
+  }
+
+  // Fill the hours-of-sun layer for one day. dirs are the sun's directions through it, each
+  // standing for `hours` of day; the answer is kept at up to 640 cells a side
+  sunHours(dirs, hours) {
+    const { width, depth, cols, rows } = this.sheet;
+    const k = Math.min(1, 640 / Math.max(cols, rows));
+    const w = Math.round(cols * k);
+    const h = Math.round(rows * k);
+    this.sunPass ||= {
+      scene: new THREE.Scene(),
+      camera: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1),
+      material: new THREE.ShaderMaterial({
+        vertexShader: sunHoursVertex,
+        fragmentShader: sunHoursFragment,
+        uniforms: {
+          uHeights: this.uniforms.uHeights,
+          uTop: this.uniforms.uTop,
+          uSize: { value: new THREE.Vector2() },
+          uCell: { value: new THREE.Vector2() },
+          uSuns: { value: [] },
+          uHoursEach: { value: 0 },
+        },
+      }),
+    };
+    if (!this.sunPass.scene.children.length) this.sunPass.scene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), this.sunPass.material));
+    if (this.sunTarget?.width !== w || this.sunTarget.height !== h) {
+      this.sunTarget?.dispose();
+      this.sunTarget = new THREE.WebGLRenderTarget(w, h, { depthBuffer: false });
+    }
+    const u = this.sunPass.material.uniforms;
+    u.uSize.value.set(width, depth);
+    u.uCell.value.set(1 / cols, 1 / rows);
+    u.uSuns.value = dirs;
+    u.uHoursEach.value = hours;
+    this.renderer.setRenderTarget(this.sunTarget);
+    this.renderer.render(this.sunPass.scene, this.sunPass.camera);
+    this.renderer.setRenderTarget(null);
+    this.uniforms.uSunHours.value = this.sunTarget.texture;
   }
 
   // turn, tilt or zoom about the point in view. Angles are in radians: azimuth 0 looks north,
