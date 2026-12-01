@@ -244,6 +244,7 @@ h2, legend {
   border: 1.5px solid var(--ink);
   background: linear-gradient(90deg, var(--ink) 0 50%, transparent 50%);
 }
+.coords { position: absolute; right: 12px; top: 42px; margin: 0; padding: 2px 7px; background: var(--paper); font-size: 12px; pointer-events: none; }
 .exag { position: absolute; right: 12px; bottom: 46px; margin: 0; padding: 2px 7px; background: var(--paper); font-size: 12px; color: var(--ink-2); }
 .sheet-note {
   position: absolute;
@@ -388,6 +389,16 @@ legend { padding: 0; margin-bottom: 8px; }
 .k-trail { border-top: 2px dashed #b23c25; }
 .k-route { border-top: 3px dotted #c2189a; }
 .k-closure { border-top: 2px solid #c2189a; }
+.k-easy { border-top: 3px solid #2b8a3e; }
+.k-mid { border-top: 3px solid #1864ab; }
+/* the map draws these on a pale casing, so the black one keeps it here to show on a dark page */
+.k-hard { border-top: 3px solid #141414; box-shadow: 0 0 0 1.5px #f4f1e6; }
+.k-lift { border-top: 2px solid #e8590c; }
+.k-old { border-top: 2px dashed #e8590c; }
+.ski-key { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; margin: 8px 0 0; font-size: 13px; }
+.ski-key span { display: flex; align-items: center; gap: 7px; }
+.ski-key i { flex: none; width: 22px; }
+.ski-key .credit { grid-column: 1 / -1; color: var(--ink-2); font-size: 12px; }
 .route-note { margin-top: 10px; padding: 9px 11px 8px; border: 1.5px solid var(--ink); font-size: 12.5px; line-height: 1.4; }
 .route-note h3 { font: 600 13px var(--cond); letter-spacing: 0.08em; text-transform: uppercase; }
 .route-note ul { margin: 6px 0; padding-left: 16px; }
@@ -507,6 +518,15 @@ figure.rose { margin: 0; min-width: 0; }
 .prose h3 { font: 600 15px var(--cond); letter-spacing: 0.12em; text-transform: uppercase; margin: 28px 0 6px; }
 .prose p, .prose li { color: var(--ink); }
 .prose ul { padding-left: 18px; }
+/* About is long, so on a wide screen it sets in as many readable columns as fit. The columns
+   are on an inner box: on the scrolling box itself they would run off its side, not its foot */
+@media (min-width: 1181px) {
+  .about .prose { max-width: none; }
+  .about .cols { columns: 44ch; column-gap: 56px; }
+  .about .cols > :first-child { margin-top: 0; }
+  .about .cols h3 { break-after: avoid; }
+  .about .cols p, .about .cols li { break-inside: avoid; }
+}
 
 .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); gap: 34px 40px; }
 .chart h3 { font: 600 15px var(--cond); letter-spacing: 0.1em; text-transform: uppercase; margin: 0 0 4px; }

@@ -164,7 +164,7 @@ export class Tiles {
     this.drawn = [];
     this.shown = "";
     this.layer = null;
-    this.lines = null;
+    this.overlays = { lines: null, ski: null };
     this.loading = 0;
     this.texLoading = 0;
     this.frustum = new THREE.Frustum();
@@ -207,7 +207,7 @@ export class Tiles {
     const span = WORLD / 2 ** z;
     const bbox = [x * span - WORLD / 2, WORLD / 2 - (y + 1) * span, (x + 1) * span - WORLD / 2, WORLD / 2 - y * span];
     const rect = [(bbox[0] - this.cx) * this.k, -(bbox[3] - this.cy) * this.k, (bbox[2] - this.cx) * this.k, -(bbox[1] - this.cy) * this.k];
-    t = { z, x, y, key, bbox, rect, size: rect[2] - rect[0], min: range[0], max: range[1], tex: new Map(), usedAt: 0, drawnAt: 0 };
+    t = { z, x, y, key, bbox, rect, size: rect[2] - rect[0], min: range[0], max: range[1], tex: new Map(), over: {}, usedAt: 0, drawnAt: 0 };
     this.tiles.set(key, t);
     return t;
   }
@@ -287,19 +287,23 @@ export class Tiles {
     for (const t of out) t.drawnAt = this.now;
     let budget = LINES_PER_FRAME;
     for (const t of out) {
-      if (t.lines === this.lines || !t.seen) continue;
-      if (!budget--) break;
-      this.drawLines(t);
+      if (!t.seen) continue;
+      for (const name in this.overlays) {
+        if (t.over[name]?.src === this.overlays[name]) continue;
+        if (!budget--) return;
+        this.drawOverlay(t, name);
+      }
     }
   }
 
   // until a tile has its own, the shader drapes the coarser lines and basemap of the sheet over it
-  drawLines(t) {
-    t.lineTex?.dispose();
-    const canvas = this.lines?.draw(t.bbox, TEX_PX);
-    t.lineTex = canvas ? this.scene.finishTexture(new THREE.CanvasTexture(canvas), THREE.NoColorSpace) : null;
-    t.lines = this.lines;
-    this.scene.setTileLines(t.mesh.material, t.lineTex);
+  drawOverlay(t, name) {
+    t.over[name]?.tex?.dispose();
+    const src = this.overlays[name];
+    const canvas = src?.draw(t.bbox, TEX_PX);
+    const tex = canvas ? this.scene.finishTexture(new THREE.CanvasTexture(canvas), THREE.NoColorSpace) : null;
+    t.over[name] = { src, tex };
+    this.scene.setTileOverlay(t.mesh.material, name, tex);
   }
 
   pump() {
@@ -395,13 +399,13 @@ export class Tiles {
   dropTextures(t) {
     for (const tex of t.tex.values()) tex.dispose();
     t.tex.clear();
-    t.lineTex?.dispose();
-    t.lineTex = null;
-    // not the same as "no lines", so the lines are drawn again if the tile comes back
-    t.lines = undefined;
-    if (!t.mesh) return;
-    this.scene.setTileTexture(t.mesh.material, null);
-    this.scene.setTileLines(t.mesh.material, null);
+    for (const name in t.over) {
+      t.over[name].tex?.dispose();
+      if (t.mesh) this.scene.setTileOverlay(t.mesh.material, name, null);
+    }
+    // forgotten rather than marked empty, so they are drawn again if the tile comes back
+    t.over = {};
+    if (t.mesh) this.scene.setTileTexture(t.mesh.material, null);
   }
 
   setLayer(layer) {
@@ -416,9 +420,9 @@ export class Tiles {
     }
   }
 
-  // an object with draw(bbox, px), or null to take the lines off
-  setLines(lines) {
-    this.lines = lines;
+  // name is "lines" or "ski"; src is an object with draw(bbox, px), or null to take it off
+  setOverlay(name, src) {
+    this.overlays[name] = src;
   }
 
   // ground height from the finest tile drawn here, null where the sheet mesh shows
@@ -458,7 +462,7 @@ export class Tiles {
   // Textures are the bulk of a tile, so they go sooner, once it has been off screen a while
   trim() {
     for (const t of this.tiles.values()) {
-      if (!t.texAbort && this.now - t.drawnAt > TEX_STALE_MS && (t.tex.size || t.lineTex)) this.dropTextures(t);
+      if (!t.texAbort && this.now - t.drawnAt > TEX_STALE_MS && (t.tex.size || Object.values(t.over).some((o) => o.tex))) this.dropTextures(t);
     }
     const idle = [...this.tiles.values()].filter((t) => this.now - t.usedAt > STALE_MS);
     for (const t of idle) if (!t.mesh && !t.abort && t.z > this.minZ) this.tiles.delete(t.key);
