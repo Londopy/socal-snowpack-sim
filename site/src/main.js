@@ -17,6 +17,7 @@ import { Tour } from "./tour.js";
 import { sunAt, clockLabel } from "./sun.js";
 import { Slide } from "./slide.js";
 import { Flow } from "./flow.js";
+import { evenCells, flagList, nextFlagged, peakCells } from "./flags.js";
 
 const BASE = import.meta.env.BASE_URL;
 const R = 6378137;
@@ -760,21 +761,22 @@ function steepRose(shares) {
 
 function renderFacts(p) {
   const s = p.stats;
+  const jump = (key, label) => `<button type="button" data-jump="${key}">${label}</button>`;
   $("facts").hidden = false;
   $("facts").innerHTML = `
     <h2>${p.name.replace(" (San Antonio)", "")} in 400 winters</h2>
     <div class="steep">${steepRose(s.aspect_share_of_30_45_pct)}<span>Which way the 30-45° slopes near the summit face. ${s.lee_share_pct}% face N, NE or E, the usual lee of storm winds.</span></div>
     <dl>
-      <dt>Storm slab days</dt><dd>${s.model_days_storm}</dd>
-      <dt>Wind slab days</dt><dd>${s.model_days_wind}</dd>
-      <dt>Wet, share of snow days</dt><dd>${s.wet_share_of_snow_days_pct}%</dd>
-      <dt>Persistent slab days</dt><dd>${s.model_days_persistent}</dd>
-      <dt>Freeze-thaw cycles</dt><dd>${s.model_days_ft}</dd>
+      <dt>${jump("storm", "Storm slab days")}</dt><dd>${s.model_days_storm}</dd>
+      <dt>${jump("wind", "Wind slab days")}</dt><dd>${s.model_days_wind}</dd>
+      <dt>${jump("wet", "Wet, share of snow days")}</dt><dd>${s.wet_share_of_snow_days_pct}%</dd>
+      <dt>${jump("persistent", "Persistent slab days")}</dt><dd>${s.model_days_persistent}</dd>
+      <dt>${jump("ft", "Freeze-thaw cycles")}</dt><dd>${s.model_days_ft}</dd>
       <dt>Snow days with a cycle</dt><dd>${s.freeze_thaw_share_of_snow_days_pct}%</dd>
-      <dt>Snow days with refrozen ice</dt><dd>${s.ice_share_of_snow_days_pct}%</dd>
+      <dt>${jump("ice", "Snow days with refrozen ice")}</dt><dd>${s.ice_share_of_snow_days_pct}%</dd>
       <dt>Snow-cover days</dt><dd>${s.model_days_snow}</dd>
     </dl>
-    <p class="note">Averages per simulated winter over this peak's steep terrain (30° and up, within 1.5 km of the summit and no more than 750 m below it), weighted by its real aspects and elevations.</p>
+    <p class="note">Click an underlined row to go to its next day in the winter on the map. Averages per simulated winter over this peak's steep terrain (30° and up, within 1.5 km of the summit and no more than 750 m below it), weighted by its real aspects and elevations.</p>
     ${p.slug === "baldy" ? `<div class="bowl-link"><h2>Baldy Bowl</h2><p>Zoom into the bowl below the summit and watch what a slide off its headwall could look like on today's simulated snow.</p><button type="button" id="open-bowl">Show a possible slide</button></div>` : ""}`;
   $("open-bowl")?.addEventListener("click", () => goBowl());
 }
@@ -1132,12 +1134,20 @@ function openPanel(id, button) {
     $(`open-${p}`).setAttribute("aria-pressed", p === id);
   }
   const panel = $(id);
-  if (id === "findings" && !panel.dataset.ready) {
-    renderFindings($("findings-body"), model, meta, $("tip"), (slug) => {
-      closePanels();
-      goPeak(slug);
+  if (id === "findings") {
+    renderFindings($("findings-body"), {
+      model,
+      meta,
+      winters,
+      tip: $("tip"),
+      peak: state.peak ? peakBy(state.peak) : null,
+      at: { winter: state.winter, day: state.day },
+      onPeak: (slug) => {
+        closePanels();
+        goPeak(slug);
+      },
+      onDay: goDay,
     });
-    panel.dataset.ready = "1";
   }
   if (id === "about" && !panel.dataset.ready) {
     $("about-body").innerHTML = aboutHTML(meta.peaks.length);
@@ -1146,6 +1156,44 @@ function openPanel(id, button) {
   panel.returnFocus = button;
   panel.querySelector("h2").setAttribute("tabindex", "-1");
   panel.querySelector("h2").focus();
+}
+
+// from a day block in a peak's findings: that winter and day, with the problem drawn
+async function goDay({ winter, day, flag }) {
+  closePanels();
+  stop();
+  if (state.view) await goPeak(state.peak);
+  status("");
+  state.day = day;
+  setWinter(winter);
+  setOverprint(flag.over);
+}
+
+// the next day a problem is flagged on the terrain in view, in the winter on the map
+function jumpTo(key) {
+  const flag = flagList(meta).find((f) => f.key === key);
+  const w = winters[state.winter];
+  const detail = current?.kind === "detail";
+  let cells = evenCells(meta.bands.length, meta.aspects.length);
+  let where = "the three ranges";
+  if (detail) {
+    cells = bowlMeta.cells.map((c) => ({ a: c.aspect, b: c.band, w: c.share }));
+    where = "the Bowl's headwall";
+  } else if (state.peak) {
+    cells = peakCells(peakBy(state.peak).stats);
+    where = peakBy(state.peak).name.replace(" (San Antonio)", "");
+  }
+  const d = nextFlagged(w, flag, cells, state.day);
+  if (d == null) {
+    const others = Object.values(winters).filter((o) => o !== w && nextFlagged(o, flag, cells, -1) != null).map((o) => o.label.toLowerCase());
+    const elsewhere = others.length ? `The ${others.join(" and the ")} ${others.length === 1 ? "has" : "have"} some.` : "Neither do the other two winters.";
+    status(`No ${flag.name.toLowerCase()} days on ${where} in the ${w.label.toLowerCase()}. ${elsewhere}`);
+    return;
+  }
+  stop();
+  status("");
+  if (!detail) setOverprint(flag.over);
+  setDay(d);
 }
 
 function closePanels() {
@@ -1264,6 +1312,12 @@ async function boot() {
     },
   });
   $("open-tour").addEventListener("click", () => tour.start());
+  for (const box of [$("facts"), $("roses")]) {
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-jump]");
+      if (b) jumpTo(b.dataset.jump);
+    });
+  }
   $("slide-play").addEventListener("click", () => (state.view === "flow" ? playFlow() : playSlide()));
   $("slide-flow").addEventListener("click", () => goFlow());
   $("slide-back").addEventListener("click", () => (state.view === "flow" ? goBowl() : goPeak("baldy")));
