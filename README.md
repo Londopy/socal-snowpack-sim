@@ -287,6 +287,11 @@ Some of this agreement is built in by the rules, so treat it as a consistency ch
   cornices or rockfall. It cannot see a slope that is safe at 8 am and dangerous at noon.
 - **The grid smooths the steepest pitches.** Headwalls and chutes are steeper than they map.
 - **The ice flag is crude.** It misses wind-scoured faces that are hard without ever melting.
+- **The hourly model is not the daily one.** The findings above come from the daily model. On
+  the same simulated winters the hourly model keeps south-facing snow for fewer days (30
+  against 51 at 8,500-9,500 ft), almost never raises a persistent-slab concern, and calls a
+  refrozen crust under recent snow firm rather than ice. None of that has been checked against
+  observations.
 
 ## Run it
 
