@@ -67,6 +67,11 @@ uniform vec3 uSkiEasy;
 uniform vec3 uSkiMid;
 uniform vec3 uSkiHard;
 uniform vec3 uSkiLift;
+uniform bool uOwnClosure;
+uniform sampler2D uTileClosure;
+uniform sampler2D uClosure; // a closed area: r is 1 inside it, g how near its outline is
+uniform bool uShowClosure;
+uniform vec3 uClosed;
 uniform vec3 uRoad;
 uniform vec3 uTrail;
 uniform vec3 uCase;
@@ -192,6 +197,7 @@ void main() {
   // derivatives have to be taken before a discard
   float perPixel = texelsPerPixel(uOwnLines ? vUv : suv, uOwnLines ? textureSize(uTileLines, 0) : textureSize(uLines, 0));
   float skiPerPixel = texelsPerPixel(uOwnSki ? vUv : suv, uOwnSki ? textureSize(uTileSki, 0) : textureSize(uSki, 0));
+  float closurePerPixel = texelsPerPixel(uOwnClosure ? vUv : suv, uOwnClosure ? textureSize(uTileClosure, 0) : textureSize(uClosure, 0));
   if (uTile) {
     if (vXZ.x < uSheet.x || vXZ.y < uSheet.y || vXZ.x > uSheet.z || vXZ.y > uSheet.w) discard;
   } else if (uMasked && texture2D(uMask, vUv * uMaskScale + uMaskOffset).r > 0.5) {
@@ -330,6 +336,13 @@ void main() {
     col = mix(col, uSkiMid, stroke(sk.g - lift, 1.3, skiPerPixel));
     col = mix(col, uSkiHard, stroke(sk.b - lift, 1.3, skiPerPixel));
     col = mix(col, uSkiLift, stroke(lift, 0.9, skiPerPixel));
+  }
+
+  if (uShowClosure) {
+    vec2 cl = uOwnClosure ? texture2D(uTileClosure, vUv).rg : texture2D(uClosure, suv).rg;
+    float hatch = lines(gl_FragCoord.xy / uPixelRatio, normalize(vec2(1.0, 1.0)), 9.0, 1.6);
+    col = mix(col, uClosed, smoothstep(0.4, 0.6, cl.r) * (0.12 + 0.6 * hatch));
+    col = mix(col, uClosed, stroke(cl.g, 1.2, closurePerPixel));
   }
 
   float fog = smoothstep(uFogFar * 0.45, uFogFar, vDist);

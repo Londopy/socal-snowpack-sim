@@ -13,7 +13,7 @@ export const REACH_PX = 6;
 const STEPS = 6;
 
 // The channel each class goes in, and its dash pattern in canvas pixels.
-// Roads are in red, trails in green, routes and the closure in blue
+// Roads are in red, trails in green, routes in blue
 export const MAP_LINES = {
   highway: { channel: "#f00" },
   road: { channel: "#f00" },
@@ -21,7 +21,12 @@ export const MAP_LINES = {
   trail: { channel: "#0f0", dash: [4, 2.5] },
   // short marks well apart, so a route never reads as a trail
   route: { channel: "#00f", dash: [2.5, 5] },
-  closure: { channel: "#00f" },
+};
+
+// A closed area: its outline in green like any line, and its inside filled solid in red
+// for the shader to hatch
+export const CLOSURE_LINES = {
+  closure: { channel: "#0f0", fill: "#f00" },
 };
 
 // Ski runs by difficulty, one channel each. White is every channel at once, which the shader
@@ -45,7 +50,8 @@ export class Lines {
       // metres from the first set's origin to this one's, east and south
       const east = set.origin[0] - this.origin[0];
       const south = this.origin[1] - set.origin[1];
-      for (const raw of set.lines) this.add(set.classes[raw[0]], raw, set.step, east, south);
+      // a file can hold classes this set of lines does not draw
+      for (const raw of set.lines) if (style[set.classes[raw[0]]]) this.add(set.classes[raw[0]], raw, set.step, east, south);
     }
   }
 
@@ -115,6 +121,12 @@ export class Lines {
         const p = line.pts;
         path.moveTo((p[0] - west) * kx, (p[1] - north) * ky);
         for (let i = 2; i < p.length; i += 2) path.lineTo((p[i] - west) * kx, (p[i + 1] - north) * ky);
+      }
+      if (style.fill) {
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = style.fill;
+        ctx.fill(path);
+        ctx.globalAlpha = 1 / STEPS;
       }
       ctx.strokeStyle = style.channel;
       ctx.setLineDash(style.dash || []);

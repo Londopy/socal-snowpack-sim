@@ -19,7 +19,11 @@ blank.needsUpdate = true;
 const noLines = new THREE.DataTexture(new Uint8Array([0, 0, 0, 255]), 1, 1);
 noLines.needsUpdate = true;
 // the sheet's sampler, a tile's own, and the flag that says the tile has one
-const OVERLAY = { lines: ["uLines", "uTileLines", "uOwnLines"], ski: ["uSki", "uTileSki", "uOwnSki"] };
+const OVERLAY = {
+  lines: ["uLines", "uTileLines", "uOwnLines"],
+  ski: ["uSki", "uTileSki", "uOwnSki"],
+  closure: ["uClosure", "uTileClosure", "uOwnClosure"],
+};
 
 export class Scene {
   constructor(canvas) {
@@ -81,6 +85,11 @@ export class Scene {
       uSkiMid: { value: new THREE.Color("#1864ab") },
       uSkiHard: { value: new THREE.Color("#141414") },
       uSkiLift: { value: new THREE.Color("#e8590c") },
+      uOwnClosure: { value: false },
+      uTileClosure: { value: noLines },
+      uClosure: { value: noLines },
+      uShowClosure: { value: false },
+      uClosed: { value: new THREE.Color("#d7261e") },
       uMasked: { value: false },
       uMask: { value: blank },
       uMaskScale: { value: new THREE.Vector2(1, 1) },
@@ -178,13 +187,17 @@ export class Scene {
     this.uniforms.uHasLidar.value = Boolean(tex);
   }
 
-  // one canvas of lines ("lines" or "ski") draped over the whole sheet, or null
+  // one canvas of lines ("lines", "ski" or "closure") draped over the whole sheet, or null
   setOverlay(name, tex) {
     this.uniforms[OVERLAY[name][0]].value = tex || noLines;
   }
 
   showSki(on) {
     this.uniforms.uShowSki.value = on;
+  }
+
+  showClosure(on) {
+    this.uniforms.uShowClosure.value = on;
   }
 
   showLines(roads, trails, routes) {
@@ -211,6 +224,8 @@ export class Scene {
       uTileLines: { value: noLines },
       uOwnSki: { value: false },
       uTileSki: { value: noLines },
+      uOwnClosure: { value: false },
+      uTileClosure: { value: noLines },
     };
     return new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms, side: THREE.DoubleSide });
   }
