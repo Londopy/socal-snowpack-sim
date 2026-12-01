@@ -343,6 +343,7 @@ let found = null;
 
 // every name the search box can find: the model's peaks at once, the rest from the same two
 // files as the switches
+let searchNote = "";
 async function searchRows(peaks) {
   let summits;
   let places;
@@ -350,9 +351,12 @@ async function searchRows(peaks) {
     [summits, places] = await Promise.all(Object.keys(EXTRAS).map((name) => (EXTRAS[name].data ||= getJSON(`${name}.json`))));
   } catch (err) {
     for (const x of Object.values(EXTRAS)) if (!x.kinds) x.data = null;
-    status(`Couldn't load the place names to search (${err.message}). The ${meta.peaks.length} peaks can still be found.`, true);
+    searchNote = `Couldn't load the place names to search (${err.message}). The ${meta.peaks.length} peaks can still be found.`;
+    status(searchNote, true);
     throw err;
   }
+  // an earlier try's complaint, if it is still up
+  if (searchNote && $("status").textContent === searchNote) status("");
   return [
     ...peaks,
     ...summits.summits.map(([name, lat, lon, ft]) => ({ name, kind: "summit", detail: `Summit, ${ft.toLocaleString()} ft`, lat, lon })),
@@ -1257,6 +1261,13 @@ async function goPeak(slug) {
 // The view is written the way the link keeps it: latitude, longitude, distance, heading, tilt
 function lookAt(view) {
   if (current?.kind !== "region") return goRegion(true, view);
+  // a peak still loading would otherwise arrive and take the map away again. Its load is
+  // dropped, and with it any map layer that was on its way, which is asked for afresh
+  ++loadToken;
+  abort?.abort();
+  abort = new AbortController();
+  status("");
+  setLayer(state.layer);
   const cam = camFrom(view);
   roamed = true;
   return scene.fly(cam.pos, cam.target);

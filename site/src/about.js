@@ -59,8 +59,8 @@ and runs courses.</p>
   stations, from OpenStreetMap. A symbol on the map does not mean a place is open, has space or can be reached in
   winter; many of these roads are gated when it snows.</li>
   <li><b>Search:</b> the box at the top of the page finds a place by name and goes to it: the ${n} peaks, the other
-  named summits, and every trailhead, parking area, campsite, picnic site, hut and ranger station that has a name in
-  OpenStreetMap. It knows only those lists, so a place missing from them is not found.</li>
+  named summits, and every trailhead, trailhead parking area, campsite, picnic site, hut and ranger station on the
+  map that has a name in OpenStreetMap. It knows only those lists, so a place missing from them is not found.</li>
   <li><b>Trails and roads:</b> the USGS National Map's transportation data: highways, connecting roads, Forest Service
   roads, 4WD roads and trails. City streets are left out. A line here does not mean a road or trail is open, maintained
   or findable under snow.</li>

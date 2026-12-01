@@ -2,17 +2,20 @@
 const KINDS = ["peak", "summit", "trailhead", "parking", "camp", "picnic", "hut", "ranger"];
 
 // a name as plain lower-case words, so that case, accents and punctuation make no difference
-// and Mount, Mt and Mt. are one word
 function fold(text) {
   return text
     .normalize("NFD")
-    .replace(/[̀-ͯ]/g, "")
+    .replace(/\p{M}/gu, "")
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, " ")
-    .replace(/\bmount\b/g, "mt")
-    .replace(/\bmountain\b/g, "mtn")
     .trim();
 }
+
+// Mount and Mt are one word, and so are Mountain and Mtn. A name is searched with both
+// spellings in it, so that either one finds it from its first letters on
+const bothSpellings = (folded) => folded.replace(/\b(mount|mt)\b/g, "mount mt").replace(/\b(mountain|mtn)\b/g, "mountain mtn");
+// and for telling whether a name begins with what was typed, each pair is cut to its short one
+const shortSpelling = (folded) => folded.replace(/\bmount\b/g, "mt").replace(/\bmountain\b/g, "mtn");
 
 // The rows whose names hold every word typed, each at the start of one of the name's words.
 // Names that begin with what was typed come first, then the model's peaks, other summits and
@@ -21,12 +24,13 @@ export function findPlaces(rows, query, limit = 8) {
   const q = fold(query);
   if (!q) return [];
   const words = q.split(" ");
+  const start = shortSpelling(q);
   const hits = [];
   for (const row of rows) {
     row.folded ??= fold(row.name);
-    const name = ` ${row.folded}`;
+    const name = ` ${bothSpellings(row.folded)}`;
     if (!words.every((w) => name.includes(` ${w}`))) continue;
-    hits.push({ row, starts: row.folded.startsWith(q) ? 0 : 1, kind: KINDS.indexOf(row.kind) });
+    hits.push({ row, starts: shortSpelling(row.folded).startsWith(start) ? 0 : 1, kind: KINDS.indexOf(row.kind) });
   }
   hits.sort((a, b) => a.starts - b.starts || a.kind - b.kind || a.row.name.length - b.row.name.length || a.row.name.localeCompare(b.row.name));
   return hits.slice(0, limit).map((h) => h.row);
@@ -38,6 +42,7 @@ export function findPlaces(rows, query, limit = 8) {
 export function buildSearch({ box, list, rows, load, pick, clear }) {
   let all = rows;
   let loading = null;
+  let failed = false;
   let found = [];
   let active = -1;
 
@@ -78,7 +83,8 @@ export function buildSearch({ box, list, rows, load, pick, clear }) {
       const li = document.createElement("li");
       li.setAttribute("role", "option");
       li.setAttribute("aria-disabled", "true");
-      li.textContent = loading && all === rows ? "Loading place names..." : "No peak, trailhead or camp by that name on this map.";
+      if (failed) li.textContent = "The place names didn't load, so only the peaks can be found for now.";
+      else li.textContent = loading && all === rows ? "Loading place names..." : "No peak, trailhead or camp by that name on this map.";
       list.append(li);
     }
     list.hidden = false;
@@ -90,7 +96,11 @@ export function buildSearch({ box, list, rows, load, pick, clear }) {
     const row = found[i];
     if (!row) return;
     box.value = row.name;
+    // selected, so that the next thing typed takes its place
+    box.select();
     close();
+    // a phone's keyboard would sit over the place just found
+    if (matchMedia("(pointer: coarse)").matches) box.blur();
     pick(row);
   };
 
@@ -99,11 +109,13 @@ export function buildSearch({ box, list, rows, load, pick, clear }) {
     loading ||= load().then(
       (full) => {
         all = full;
+        failed = false;
         if (document.activeElement === box) render();
       },
       () => {
         // main.js has said why; the next visit to the box tries again
         loading = null;
+        failed = true;
         if (document.activeElement === box) render();
       },
     );
