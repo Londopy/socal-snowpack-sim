@@ -49,6 +49,9 @@ what appears on its GitHub release page.
 - A Trailheads, parking, camps switch: trailheads, parking by them, campsites, picnic sites, huts and ranger stations
   from OpenStreetMap, each with a small symbol.
 - A Named peaks switch: the summits the USGS has a name for, with their heights, not only the 34 modelled.
+  West Baldy, which the USGS does not name, is added to them.
+- A Closed area switch in the legend turns the Mt. Baldy closure hatching on and off on any map, with or
+  without the routes.
 - A search box that finds a peak, named summit, trailhead, campsite or the like by name and goes to it.
 - The map can be moved, turned, tilted and zoomed from the keyboard once it has the focus.
 - With Trails on, pointing at a trail shows its name.
