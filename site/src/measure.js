@@ -1,4 +1,4 @@
-import { distanceLabel, drawProfile, heightLabel, summary, trace } from "./path.js";
+import { drawProfile, statRows, summary, trace } from "./path.js";
 
 // The measuring tool: points picked on the map, the straight line through them draped over
 // the ground, and what that line adds up to. `pointAt(x, y)` gives the [lat, lon] under a spot
@@ -24,9 +24,7 @@ export function buildMeasure({ $, map, layer, pointAt, centre, ground }) {
     // a button that has just gone dead under the keyboard hands on to the one that has not
     if (document.activeElement?.disabled) $("measure-done").focus();
     if (!drawn) return;
-    const s = summary(samples);
-    const row = (name, value) => `<dt>${name}</dt><dd>${value}</dd>`;
-    $("measure-stats").innerHTML = row("Distance", distanceLabel(s.distance)) + row("Climb", heightLabel(s.climb)) + row("Drop", heightLabel(s.drop)) + row("Steepest ground", `${Math.round(s.steepest)}°`);
+    $("measure-stats").innerHTML = statRows(summary(samples));
     drawProfile($("measure-chart"), samples, (at) => layer.dot(at));
   };
 

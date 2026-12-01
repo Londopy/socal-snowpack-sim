@@ -57,6 +57,8 @@ what appears on its GitHub release page.
 - With Trails on, pointing at a trail shows its name.
 - A measuring tool: click points on the map for the distance, climb, drop and steepest ground along the line
   through them, with an elevation profile.
+- Add a GPX track, or drop the file on the map, to draw your own track with its profile. The file stays in
+  the browser.
 
 ### Changed
 
