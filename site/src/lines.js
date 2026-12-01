@@ -46,6 +46,8 @@ export class Lines {
     this.origin = sets[0].origin;
     this.buckets = new Map();
     this.lines = [];
+    // the classes that have names at all
+    this.named = new Set();
     for (const set of sets) {
       // metres from the first set's origin to this one's, east and south
       const east = set.origin[0] - this.origin[0];
@@ -55,7 +57,9 @@ export class Lines {
       // names point at lines by their place in the file
       for (let i = 0; i < (set.named?.length ?? 0); i += 2) {
         const line = kept[set.named[i]];
-        if (line) line.name = set.names[set.named[i + 1]];
+        if (!line) continue;
+        line.name = set.names[set.named[i + 1]];
+        this.named.add(line.cls);
       }
     }
   }
@@ -91,7 +95,9 @@ export class Lines {
     return line;
   }
 
-  // the name of the nearest named line within `reach` metres of a web-mercator point, or null
+  // The name of the nearest line within `reach` metres of a web-mercator point, among the
+  // classes that carry names. Null if there is none, or if that line is one without a name:
+  // a nameless trail must not borrow its neighbour's
   nameNear(mx, my, reach) {
     const x = mx - this.origin[0];
     const y = this.origin[1] - my;
@@ -102,7 +108,7 @@ export class Lines {
         for (const id of this.buckets.get(`${bx},${by}`) || []) {
           const line = this.lines[id];
           const b = line.box;
-          if (!line.name || x < b[0] - reach || x > b[2] + reach || y < b[1] - reach || y > b[3] + reach) continue;
+          if (!this.named.has(line.cls) || x < b[0] - reach || x > b[2] + reach || y < b[1] - reach || y > b[3] + reach) continue;
           const p = line.pts;
           for (let i = 2; i < p.length; i += 2) {
             const dx = p[i] - p[i - 2];
@@ -111,7 +117,7 @@ export class Lines {
             const d = (x - p[i - 2] - t * dx) ** 2 + (y - p[i - 1] - t * dy) ** 2;
             if (d <= best) {
               best = d;
-              name = line.name;
+              name = line.name ?? null;
             }
           }
         }

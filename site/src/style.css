@@ -54,6 +54,10 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
 [hidden] { display: none !important; }
 * { scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
 
+/* out of sight until the keyboard reaches it, then over the page's top corner */
+.skip { position: fixed; z-index: 30; left: 8px; top: -60px; border: 1.5px solid var(--ink); background: var(--paper); padding: 6px 13px 5px; font: 600 13.5px var(--cond); letter-spacing: 0.1em; text-transform: uppercase; cursor: pointer; }
+.skip:focus-visible { top: 8px; }
+
 .sheet {
   height: 100dvh;
   display: grid;
@@ -209,7 +213,9 @@ h2, legend {
    The ring is drawn inside the frame, which clips anything outside it */
 #map:focus-visible { outline: none; }
 #map.keys { outline: 2px solid var(--red); outline-offset: -4px; }
-.map-keys { position: absolute; left: 50%; bottom: 46px; translate: -50% 0; margin: 0; padding: 3px 9px; background: var(--paper); border: 1px solid var(--rule); font-size: 12.5px; white-space: nowrap; }
+/* above the scale bar and to the left of the day clock, where it has room to wrap */
+.map-keys { position: absolute; left: 12px; right: 284px; bottom: 84px; width: fit-content; margin: 0; padding: 3px 9px; background: var(--paper); border: 1px solid var(--rule); font-size: 12.5px; }
+.frame:has(.slide-ctl:not([hidden])) .map-keys { left: 110px; }
 
 /* lines drawn over the map. Like its markers they keep the map's own ink and paper in both themes */
 .paths { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
@@ -815,7 +821,7 @@ table.peaks tbody tr:hover { background: var(--red-soft); }
   .scale { bottom: 80px; }
   .slide-ctl { bottom: 116px; }
   .exag { bottom: 80px; }
-  .map-keys { bottom: 112px; max-width: calc(100% - 24px); white-space: normal; }
+  .map-keys { right: 12px; bottom: 112px; }
   /* the phone overview looks east, so the ranges' far end is the top-right corner;
      keep that corner for peak names and set the sheet note beside the north arrow */
   .sheet-note { top: 22px; right: auto; left: 62px; }
