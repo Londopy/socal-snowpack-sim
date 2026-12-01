@@ -33,8 +33,19 @@ and runs courses.</p>
   along the cleared swaths in an aerial photo and only approximate. A run on the map is not a statement that an area is
   open.</li>
   <li><b>Sun and shadows:</b> switch on the day clock and the terrain is lit from where the sun is at that hour on that
-  date, with the shadows the ridges cast. Shadows are worked out from each map's own height grid, so on the three-ranges
-  map (about 130 m) they are soft and miss small features.</li>
+  date, with the shadows the ridges cast. The clock shows sunrise and sunset over a flat horizon and the sun's path
+  across the sky, turned to match the map. Its times are local solar time, which stays within about half an hour of
+  Pacific Standard Time. The <b>Hours of sun</b> layer adds up the day: how many hours of direct sun each slope would get
+  on that date if the sky were clear, counting the terrain's shadows and which way the slope faces. It is a clear-sky
+  estimate from geometry. It ignores cloud, trees and haze, and it cannot see a ridge that is off the edge of the sheet
+  or more than a quarter of the sheet away, so close-ups miss some morning and evening shade.</li>
+  <li><b>Temperature:</b> the clock and the readout under the mouse give an air temperature for that hour and height.
+  It is the simulated day's high and low spread over a curve that peaks at 3 pm, cooling 6.5 &deg;C per 1,000 m, the way
+  the hourly version of the model spreads a day. The snow on the map comes from the daily model, which uses the day's
+  high and low and neither this curve nor the Hours of sun layer. It is the simulation's weather, not a forecast and
+  not a measurement.</li>
+  <li><b>Shadow detail:</b> shadows and hours of sun are worked out from each map's own height grid, so on the
+  three-ranges map (about 130 m) they are soft and miss small features.</li>
   <li><b>Trails and roads:</b> the USGS National Map's transportation data: highways, connecting roads, Forest Service
   roads, 4WD roads and trails. City streets are left out. A line here does not mean a road or trail is open, maintained
   or findable under snow.</li>
@@ -68,7 +79,12 @@ and runs courses.</p>
 <p>On the three-ranges map, drag to move, right-drag or two fingers to turn and tilt, and scroll or pinch to zoom toward
 the pointer. In a peak view, drag to orbit and right-drag or two fingers to pan. The buttons on the map turn it north up,
 switch between looking straight down and a tilted view, and zoom. Space plays and pauses, the arrow keys
-step a day (Shift for a week), 1-6 switch map layers, Esc closes a panel or the tour.</p>
+step a day (Shift for a week), 1-7 switch map layers, Esc closes a panel or the tour.</p>
+
+<h3>Visit counts</h3>
+<p>The site counts page views with <a href="https://www.goatcounter.com/">GoatCounter</a>, which sets no cookies. It is
+sent the page's address without the part after the #, so not your place on the map, along with the page that linked
+here, the page title and your screen width.</p>
 
 <h3>Credits and licences</h3>
 <ul>
