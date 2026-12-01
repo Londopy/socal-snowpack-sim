@@ -21,6 +21,7 @@
     <link rel="icon" href="./favicon.svg" type="image/svg+xml" />
   </head>
   <body>
+    <button type="button" class="skip" id="skip-map">Skip to the map</button>
     <div class="sheet" id="sheet">
       <aside class="notice" id="closure" hidden aria-label="Mt. Baldy closure">
         <p><b>Mt. Baldy area closed</b> Dec 1, 2026 to Apr 30, 2027, on trail or off, by Forest Order 05-01-26-15. It can lift early: check the
@@ -35,6 +36,10 @@
         <h1 id="sheet-title">SoCal Snowpack Sim</h1>
         <p class="sub" id="sheet-sub">34 ski-touring peaks in the San Gabriel, San Bernardino and San Jacinto Mountains. Real terrain, simulated winters. Pick a peak to fly in, or zoom in anywhere.</p>
         <nav class="tools" aria-label="Site">
+          <div class="search" role="search">
+            <input type="text" id="search-box" role="combobox" aria-label="Find a peak, trailhead or camp on the map" aria-expanded="false" aria-controls="search-list" aria-autocomplete="list" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" placeholder="Find a peak, trailhead, camp" />
+            <ul id="search-list" role="listbox" aria-label="Places found" hidden></ul>
+          </div>
           <button type="button" id="open-tour">Tour</button>
           <button type="button" id="open-findings">Findings</button>
           <button type="button" id="open-about">About</button>
@@ -48,7 +53,10 @@
       </nav>
 
       <main class="frame" id="frame">
-        <canvas id="map" aria-label="3D terrain"></canvas>
+        <canvas id="map" tabindex="0" role="application" aria-label="3D terrain map. Arrow keys move it, Shift with an arrow turns or tilts it, plus and minus zoom."></canvas>
+        <svg class="paths" id="paths" aria-hidden="true"></svg>
+        <i class="aim" aria-hidden="true"></i>
+        <p class="dropzone" id="dropzone" hidden>Drop a GPX file to draw its track on the map</p>
         <div class="markers" id="markers"></div>
         <div class="mapctl" id="mapctl">
           <button type="button" class="compass" id="view-north" aria-label="Turn the map north up" title="North up">
@@ -57,10 +65,12 @@
           <button type="button" id="view-tilt"></button>
           <button type="button" id="view-in" aria-label="Zoom in" title="Zoom in"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M7 2 H9 V7 H14 V9 H9 V14 H7 V9 H2 V7 H7 Z" /></svg></button>
           <button type="button" id="view-out" aria-label="Zoom out" title="Zoom out"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 7 H14 V9 H2 Z" /></svg></button>
+          <button type="button" id="measure-toggle" aria-pressed="false" aria-label="Measure a line on the map" title="Measure a line"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3.4 14.7 a2.1 2.1 0 1 1 1.3 -3.5 L11.2 4.7 a2.1 2.1 0 1 1 1.1 1.1 L5.8 12.3 a2.1 2.1 0 0 1 -2.4 2.4 Z" /></svg></button>
         </div>
         <div class="scale" id="scale" aria-hidden="true"><div class="bar"></div><span id="scale-label"></span></div>
         <p class="sheet-note" id="sheet-note">34 peaks &middot; 3 ranges</p>
         <p class="coords" id="coords" hidden aria-hidden="true"></p>
+        <p class="map-keys" id="map-keys" hidden aria-hidden="true">Arrow keys move the map. Shift with an arrow turns or tilts it. + and - zoom.</p>
         <p class="status" id="status" role="status" aria-live="polite"></p>
         <div class="slide-ctl" id="slide-ctl" hidden><button type="button" id="slide-play">Play</button></div>
         <div class="clock" id="clock">
@@ -89,6 +99,47 @@
         </div>
       </main>
 
+      <div class="pathbox" id="pathbox">
+        <section class="pathcard" id="incident-card" hidden aria-labelledby="incident-title" aria-live="polite">
+          <h2 id="incident-title"></h2>
+          <p class="incident-date" id="incident-date"></p>
+          <p id="incident-what"></p>
+          <p class="path-note" id="incident-where"></p>
+          <p class="path-note" id="incident-sources"></p>
+          <div class="path-nav">
+            <button type="button" id="incident-earlier">Earlier</button>
+            <button type="button" id="incident-later">Later</button>
+            <button type="button" id="incident-close">Close</button>
+          </div>
+        </section>
+        <section class="pathcard" id="measure" hidden aria-labelledby="measure-h">
+          <h2 id="measure-h">Measure</h2>
+          <p class="path-hint" id="measure-hint" aria-live="polite"></p>
+          <p class="path-hint keys-only">With the map focused, Enter adds the point under the cross.</p>
+          <dl class="path-stats" id="measure-stats" hidden></dl>
+          <p class="path-hint" id="measure-off" hidden>Part of this line is off the sheet and is left out.</p>
+          <div class="path-chart" id="measure-chart" hidden></div>
+          <p class="path-note" id="measure-note" hidden><span class="slope-key"><i style="background: #f6e58d"></i>25&deg;<i style="background: #f0932b"></i>30&deg;<i style="background: #d63031"></i>35&deg;<i style="background: #6c1d6f"></i>45&deg; and steeper ground under the line.</span> Straight between your points, not a route. Zoom in for a closer reading.</p>
+          <div class="path-nav">
+            <button type="button" id="measure-undo">Undo</button>
+            <button type="button" id="measure-clear">Clear</button>
+            <button type="button" id="measure-done">Done</button>
+          </div>
+        </section>
+        <section class="pathcard" id="track-card" hidden aria-labelledby="track-h">
+          <h2 id="track-h"><i class="k-track" aria-hidden="true"></i>Your track</h2>
+          <p class="track-name" id="track-name"></p>
+          <dl class="path-stats" id="track-stats"></dl>
+          <p class="path-hint" id="track-off" hidden></p>
+          <div class="path-chart" id="track-chart"></div>
+          <p class="path-note">Read off the map's terrain, not the heights in the file.</p>
+          <div class="path-nav">
+            <button type="button" id="track-fit">Show all of it</button>
+            <button type="button" id="track-remove">Remove</button>
+          </div>
+        </section>
+      </div>
+
       <aside class="legend" id="legend" aria-label="Legend">
         <div class="tabs" role="tablist" aria-label="Panels">
           <button type="button" role="tab" id="tab-index" aria-controls="index">Peaks</button>
@@ -103,10 +154,12 @@
             <p class="sun-key" id="sun-key" hidden><span>0 h</span><i aria-hidden="true"></i><span>14 h of sun, clear sky</span></p>
             <div class="lines">
               <label class="toggle" title="Highways, mountain roads and 4WD roads from the USGS National Map"><input type="checkbox" id="roads" /> Roads <i class="k-road" aria-hidden="true"></i></label>
-              <label class="toggle" title="Trails from the USGS National Map"><input type="checkbox" id="trails" /> Trails <i class="k-trail" aria-hidden="true"></i></label>
+              <label class="toggle" title="Trails from the USGS National Map. Point at one to see its name"><input type="checkbox" id="trails" /> Trails <i class="k-trail" aria-hidden="true"></i></label>
               <label class="toggle" title="Ski runs and lifts from OpenStreetMap"><input type="checkbox" id="ski" /> Ski runs</label>
               <label class="toggle" title="Summits the USGS has a name for, with their heights in feet, beside the 34 the model covers"><input type="checkbox" id="summits" /> Named peaks</label>
               <label class="toggle wide" title="Trailheads, parking by trailheads, named campsites and picnic sites, huts and ranger stations, from OpenStreetMap"><input type="checkbox" id="places" /> Trailheads, parking, camps</label>
+              <label class="toggle wide" title="Avalanches that someone reported, each with a link to the account. Not a full record"><input type="checkbox" id="incidents" /> Recorded avalanches <i class="k-incident" aria-hidden="true"></i></label>
+              <label class="toggle wide" id="closure-toggle" hidden title="Hatch the approximate area closed by Forest Order 05-01-26-15"><input type="checkbox" id="closure-switch" /> Closed area <i class="k-closure" aria-hidden="true"></i></label>
               <label class="toggle" id="routes-toggle" hidden title="Routes that stay outside the Mt. Baldy closure, most traced by computer on a lidar model. Not GPS tracks and not for navigation"><input type="checkbox" id="routes" /> Routes <i class="k-route" aria-hidden="true"></i></label>
             </div>
             <p class="ski-key" id="ski-key" hidden>
@@ -127,6 +180,8 @@
               <span><i class="place-icon place-ranger" aria-hidden="true"></i>Ranger station</span>
               <span class="credit">&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a></span>
             </p>
+            <p class="closure-key incident-key" id="incident-key" hidden><i class="k-incident" aria-hidden="true"></i>An avalanche with a published account, placed as near as the account allows. These are the few whose accounts were found and read, not a full record: most slides here are never reported, and a slope with no diamond near it is no safer for that.
+              <button type="button" id="incident-tour">Go through them</button></p>
             <div class="route-note" id="route-note" hidden>
               <h3>These lines are not GPS tracks</h3>
               <ul>
@@ -137,6 +192,11 @@
               </ul>
               <p><i class="k-route" aria-hidden="true"></i> routes that stay outside the closure. They are numbered on the maps at
                 <a href="https://londo.me/baldy-closure-routes/">Mt. Baldy closure routes</a>.</p>
+            </div>
+            <div class="track-add">
+              <button type="button" id="track-open">Add a GPX track</button>
+              <input type="file" id="track-file" accept=".gpx,application/gpx+xml" hidden />
+              <p class="note">Or drop the file on the map. It is read in this browser and never uploaded.</p>
             </div>
           </fieldset>
           <fieldset>

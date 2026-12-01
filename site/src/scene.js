@@ -365,17 +365,20 @@ export class Scene {
     this.uniforms.uSunHours.value = this.sunTarget.texture;
   }
 
-  // turn, tilt or zoom about the point in view. Angles are in radians: azimuth 0 looks north,
-  // polar 0 looks straight down. Whatever is left out stays as it is
-  swing({ azimuth, polar, distance }, duration = 450) {
+  // turn, tilt or zoom about the point in view, or carry that point across the ground by
+  // `move`. Angles are in radians: azimuth 0 looks north, polar 0 looks straight down.
+  // Whatever is left out stays as it is
+  swing({ azimuth, polar, distance, move }, duration = 450) {
     this.settle?.();
     this.settle = null;
     const target = this.controls.target;
+    const anchor = target.clone();
     const from = new THREE.Spherical().setFromVector3(this.camera.position.clone().sub(target));
     const turn = azimuth === undefined ? 0 : THREE.MathUtils.euclideanModulo(azimuth - from.theta + Math.PI, 2 * Math.PI) - Math.PI;
     const tilt = (polar ?? from.phi) - from.phi;
     const zoom = (distance ?? from.radius) / from.radius;
     const place = (e) => {
+      if (move) target.copy(anchor).addScaledVector(move, e);
       const s = new THREE.Spherical(from.radius * zoom ** e, from.phi + tilt * e, from.theta + turn * e);
       this.camera.position.setFromSpherical(s).add(target);
     };
@@ -399,6 +402,8 @@ export class Scene {
       x: (v.x * 0.5 + 0.5) * el.clientWidth,
       y: (-v.y * 0.5 + 0.5) * el.clientHeight,
       visible: v.z < 1 && Math.abs(v.x) < 1.05 && Math.abs(v.y) < 1.05,
+      // ahead of the camera, though it may be off to one side of the frame
+      front: v.z < 1,
     };
   }
 

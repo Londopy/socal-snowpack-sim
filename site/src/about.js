@@ -25,8 +25,10 @@ and runs courses.</p>
   05-01-26-15, in effect Dec 1, 2026 to Apr 30, 2027 unless lifted early. They and the closed area, which is hatched in red, come
   from the <a href="https://londo.me/baldy-closure-routes/">Mt. Baldy closure routes</a> project. Most are traced by
   computer on a lidar elevation model. They are not GPS tracks and not for navigation: a traced line can cross cliffs,
-  cornices and avalanche paths. While the order is in effect the notice at the top of the page has a Show on map
-  button that hatches the closed area on any map. A link made with the hatching on brings the notice back even
+  cornices and avalanche paths. While the order is in effect the legend has a Closed area switch that hatches the
+  closed area on any map, and the notice at the top of the page has a Show on map button that does the same and
+  takes you to it. Turning
+  the routes on turns the hatching on with them, and the switch takes it off again if you want the routes alone. A link made with the hatching on brings the notice back even
   after it has been dismissed. The hatched area is an approximation, and takes in the ski area and
   the strip along Mt. Baldy Road that the order leaves open; the Forest Service's
   <a href="https://www.fs.usda.gov/r05/angeles/alerts/mt-baldy-conditions">Exhibit B map</a> is the authority on what is
@@ -54,13 +56,35 @@ and runs courses.</p>
   <li><b>Named peaks:</b> the summits in the USGS Geographic Names Information System that fall on the map,
   beside the 34 the model covers, each moved to the highest ground within 150 m of its listed point and given that
   ground's height. Where the USGS lists a name at several points, only the highest is shown, and peaks with only an
-  unofficial name are not in its list. A name is not a route: nothing here says a peak can be reached or skied.</li>
+  unofficial name are not in its list. West Baldy, the 9,988 ft top on the ridge west of Mt. Baldy's summit, is one of
+  those and is added by hand, at the top the terrain shows. A name is not a route: nothing here says a peak can be reached or skied.</li>
   <li><b>Trailheads, parking, camps:</b> trailheads, parking that serves one, named campsites and picnic sites, huts and ranger
   stations, from OpenStreetMap. A symbol on the map does not mean a place is open, has space or can be reached in
   winter; many of these roads are gated when it snows.</li>
+  <li><b>Search:</b> the box at the top of the page finds a place by name and goes to it: the ${n} peaks, the other
+  named summits, and every trailhead, trailhead parking area, campsite, picnic site, hut and ranger station on the
+  map that has a name in OpenStreetMap. It knows only those lists, so a place missing from them is not found.</li>
+  <li><b>Measure:</b> the button under the zoom buttons lets you click points on the map and reads off the straight
+  line through them: its length, the climb and drop along it, the steepest ground under it and an elevation profile,
+  with the ground of 25&deg; and steeper marked in the Slope angle layer's colours. It reads the terrain as drawn, so
+  the figures sharpen as you zoom in, and at about 8 m a pixel they still smooth over cliffs and gullies. It is a ruler,
+  not a route.</li>
+  <li><b>Your own track:</b> Add a GPX track, or drop a GPX file on the map, and its track or route is drawn in yellow
+  with the same figures and profile as a measured line, so you can hold it against the slope angle, the hours of
+  sun or the closure. The file is read by the page in your browser and is not sent anywhere; it is gone when you
+  close or reload the page. Its climb and slope come from the map's terrain, not the heights your device logged,
+  and a track that has been recorded says nothing about whether the ground under it is safe.</li>
+  <li><b>Recorded avalanches:</b> a red diamond marks an avalanche with a published account: a news report, a
+  sheriff's notice or an observation sent to the So Cal Snow Avalanche Center. Click one for what the account says
+  and a link to it. Each is placed as near as its account allows, which is often no nearer than a canyon or a face,
+  and its card says how it was placed. It is far from a full record. Most slides in these mountains are never
+  reported, and the map has only those whose accounts were found and read, so ground with no diamond is not ground
+  that has never slid, and is no safer for having none. These are real events, apart from the simulated winters, and the model was not tuned to
+  them.</li>
   <li><b>Trails and roads:</b> the USGS National Map's transportation data: highways, connecting roads, Forest Service
   roads, 4WD roads and trails. City streets are left out. A line here does not mean a road or trail is open, maintained
-  or findable under snow.</li>
+  or findable under snow. With Trails on, pointing the mouse at a trail shows the name the USGS has for it; about a
+  quarter of them have none.</li>
   <li><b>Simulated snow and problems:</b> three winters from the repo's model (dry, typical and big: the 10th, 50th and 90th
   percentile of snowfall at 8,500-9,500 ft among its 400 simulated winters). The model works on 8 aspects and 5 elevation
   bands on a 38&deg; slope; the map blends those cells across the real slopes. Problems are only drawn on 30-50&deg;
@@ -98,8 +122,11 @@ play.</p>
 <h3>Keys</h3>
 <p>On the three-ranges map, drag to move, right-drag or two fingers to turn and tilt, and scroll or pinch to zoom toward
 the pointer. In a peak view, drag to orbit and right-drag or two fingers to pan. The buttons on the map turn it north up,
-switch between looking straight down and a tilted view, and zoom. Space plays and pauses, the arrow keys
-step a day (Shift for a week), 1-7 switch map layers, Esc closes a panel or the tour.</p>
+switch between looking straight down and a tilted view, and zoom. Tab to the map and the arrow keys move it, Shift
+with an arrow turns or tilts it, and + and - zoom; once you click the map the arrows go back to stepping the day.
+While measuring from the keyboard, Enter adds the point under the cross in the middle of the map.
+Space plays and pauses, the arrow keys
+step a day (Shift for a week), 1-7 switch map layers, / goes to the search box, Esc closes a panel or the tour.</p>
 
 <h3>Visit counts</h3>
 <p>The site counts page views with <a href="https://www.goatcounter.com/">GoatCounter</a>, which sets no cookies. It is

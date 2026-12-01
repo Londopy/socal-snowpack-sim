@@ -1,3 +1,6 @@
+import json
+import os
+
 import export_summits as su
 
 
@@ -39,3 +42,20 @@ def test_fetch_summits_reads_single_and_multi_point_names_across_pages(monkeypat
         ("Blue Mountain", [(34.022, -117.297)]),
     ]
     assert asked == [0, 2]
+
+
+def test_an_unlisted_top_is_not_a_modelled_peak_under_another_name():
+    meta = json.load(open(os.path.join(su.OUT, "site.json")))
+    known = [(p["lat"], p["lon"]) for p in meta["peaks"]]
+    for name, points in su.UNLISTED:
+        assert not any(su.is_known(p, known) for p in points), name
+
+
+def test_west_baldy_is_exported_on_its_own_top_west_of_the_main_summit():
+    summits = json.load(open(os.path.join(su.OUT, "summits.json"), encoding="utf-8"))["summits"]
+    [(lat, lon, ft)] = [(s[1], s[2], s[3]) for s in summits if s[0] == "West Baldy"]
+    baldy = (34.28903, -117.64624)
+    assert lon < baldy[1]
+    assert 500 < su.metres_apart((lat, lon), baldy) < 1000
+    # surveyed at 9,988 ft; the terrain grid reads a few feet low
+    assert 9950 <= ft <= 9990
