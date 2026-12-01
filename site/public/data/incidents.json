@@ -1,0 +1,87 @@
+{
+  "incidents": [
+    {
+      "date": "2008-01-25",
+      "title": "Three skiers killed beside Mountain High",
+      "lat": 34.3624,
+      "lon": -117.6705,
+      "what": "Several avalanches ran in out-of-bounds canyons on both sides of the Mountain High ski area after three to four feet of new snow. Three skiers died, two of them ski patrollers from the resort who were off duty. Another man was reported pulled from a second slide with minor injuries.",
+      "where": "Placed in Government Canyon, where the first slide ran. A second ran near Sawmill Canyon, about half a mile away. The reports give no closer spot.",
+      "sources": [
+        { "name": "LAist", "url": "https://laist.com/news/1-missing-after" },
+        { "name": "ABC7 Los Angeles", "url": "https://abc7.com/archive/5920381/" }
+      ]
+    },
+    {
+      "date": "2017-01-26",
+      "title": "Three hikers swept down Baldy Bowl",
+      "lat": 34.2835,
+      "lon": -117.639,
+      "what": "Three hikers in Baldy Bowl were carried down by a slide on what the fire department called unstable snow over a sheet of ice. Two were injured, one seriously, and were flown out by helicopter. The third walked out.",
+      "where": "Placed in the middle of the bowl. The reports say only Baldy Bowl.",
+      "sources": [
+        { "name": "Fox News", "url": "https://www.foxnews.com/us/injured-hikers-rescued-after-avalanche-on-mount-baldy-in-california" },
+        { "name": "NBC Los Angeles", "url": "https://www.nbclosangeles.com/news/avalanche-mount-baldy-devils-punchbowl-snow-rescue/21906/" }
+      ]
+    },
+    {
+      "date": "2020",
+      "title": "Two hikers rescued in Snow Creek",
+      "lat": 33.838,
+      "lon": -116.6805,
+      "what": "Two people hiking in Snow Creek Canyon, on the north face of San Jacinto, were caught in an avalanche and had to be rescued. The one account read for this map gives the year and no more.",
+      "where": "Placed part of the way up the East Fork of Snow Creek. The report says only Snow Creek Canyon, so it could be a few kilometres off.",
+      "sources": [
+        { "name": "The Desert Sun, on Yahoo News", "url": "https://ca.news.yahoo.com/photo-shows-rare-avalanche-southern-144150201.html" }
+      ]
+    },
+    {
+      "date": "2021-03-13",
+      "title": "Hiker caught off the trail in Baldy Bowl",
+      "lat": 34.2822,
+      "lon": -117.6388,
+      "what": "A hiker who had left the trail was caught and injured by an avalanche about 400 feet above the ski hut, and set off a locator beacon. Low cloud kept a helicopter from lifting him out, so search and rescue volunteers brought him and five other hikers down. His injuries were not life-threatening.",
+      "where": "Placed a little above the San Antonio Ski Hut, as the report describes it.",
+      "sources": [
+        { "name": "San Bernardino County Sheriff", "url": "https://nixle.us/CLF9S" },
+        { "name": "CBS Los Angeles", "url": "https://www.cbsnews.com/losangeles/news/6-hikers-including-1-injured-avalanche-rescued-mt-baldy" }
+      ]
+    },
+    {
+      "date": "2023-02-26",
+      "title": "Large natural avalanche on San Jacinto's north face",
+      "lat": 33.826,
+      "lon": -116.681,
+      "what": "A large avalanche ran down the north face of San Jacinto and was photographed by someone driving on Interstate 10 near Palm Springs. No one was believed to be on that side of the mountain at the time.",
+      "where": "Placed high on the north face. The reports give no closer spot.",
+      "sources": [
+        { "name": "ABC7 Los Angeles", "url": "https://abc7.com/post/avalanche-san-jacinto-mountains-video-captured/12904319/" },
+        { "name": "The Desert Sun, on Yahoo News", "url": "https://ca.news.yahoo.com/photo-shows-rare-avalanche-southern-144150201.html" }
+      ]
+    },
+    {
+      "date": "2023-03-01",
+      "title": "Avalanches bury Mt. Baldy Road",
+      "lat": 34.26325,
+      "lon": -117.63352,
+      "what": "After a storm that left about 106 inches of snow on Mt. Baldy, avalanches came down onto Mt. Baldy Road below the ski area, cutting off the resort and the homes above. Another covered a stretch of the road the next morning. No one was reported hurt.",
+      "where": "Placed on the road between Icehouse Canyon and Manker Flat. The slides crossed more than one stretch of it, from near Icehouse Canyon Road up to below the ski area parking lot.",
+      "sources": [
+        { "name": "NBC Los Angeles", "url": "https://www.nbclosangeles.com/news/local/avalanches-reported-on-mount-baldy-after-cold-storm-drops-several-feet-of-snow/3105443/" },
+        { "name": "LAist", "url": "https://laist.com/news/climate-environment/mount-baldy-road-remains-closed-due-to-avalanches" },
+        { "name": "CBS Los Angeles", "url": "https://www.cbsnews.com/losangeles/news/no-injuries-following-avalanches-at-mt-baldy" }
+      ]
+    },
+    {
+      "date": "2023-03-22",
+      "title": "Skier-triggered slab on Wright Mountain",
+      "lat": 34.3347,
+      "lon": -117.6338,
+      "what": "A ski tourer testing the top of Wright Mountain's north slide path, on a 40 degree slope at 8,400 ft, set off a soft slab that broke at their feet. The crown was about 250 feet across and 55 cm deep, on a rain crust, and the slide ran about 200 vertical feet.",
+      "where": "Placed on the north side of Wright Mountain just under the summit, from the elevation and aspect in the observation.",
+      "sources": [
+        { "name": "So Cal Snow Avalanche Center", "url": "https://www.socalsnow.org/avalanche-obs-03-22-23-wright-mountain-sg.html" }
+      ]
+    }
+  ]
+}
