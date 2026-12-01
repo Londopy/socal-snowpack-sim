@@ -36,9 +36,10 @@ def ask(query, cache_dir):
                 with urllib.request.urlopen(req, timeout=240) as r:
                     raw = r.read()
                 break
-            except urllib.error.HTTPError as err:
-                # the public server is shared and answers 429, 502 or 504 when it is busy
-                if wait is None or err.code not in (429, 502, 504):
+            except (urllib.error.URLError, TimeoutError) as err:
+                # the public server is shared: it answers 429, 502 or 504 when it is busy, and
+                # a long query can lose its connection. Any other answer will not change
+                if wait is None or (isinstance(err, urllib.error.HTTPError) and err.code not in (429, 502, 504)):
                     raise
                 time.sleep(wait)
         # a query that ran out of time still answers 200, with a remark and whatever it had

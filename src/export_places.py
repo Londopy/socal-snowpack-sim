@@ -36,7 +36,7 @@ def query(box):
         f'(nwr["tourism"~"^(camp_site|picnic_site|alpine_hut|wilderness_hut)$"]({box});'
         f'nwr["amenity"="ranger_station"]({box});)->.other;'
         'nwr["amenity"="parking"](around.th:300)->.near;'
-        f'nwr["amenity"="parking"]["name"~"Trail|Staging|Sno|Picnic|Canyon|Saddle|Flat"]({box})->.named;'
+        f'nwr["amenity"="parking"]["name"~"Trailhead|Trail$|Trail |Staging|Sno-?Park|Saddle"]({box})->.named;'
         '(.th;.other;.near;.named;);out tags center;')
 
 
@@ -74,16 +74,22 @@ def merge(places):
     return sorted(kept)
 
 
-def main():
-    bbox = json.load(open(os.path.join(OUT, "site.json")))["region"]["bbox"]
-    places = []
-    for el in overpass.ask(query(overpass.box(bbox, unmerc)), CACHE):
+def rows(elements):
+    """Each kept element as (kind index, name, lat, lon). A node has its own position; a way
+    or relation has the centre Overpass was asked for."""
+    out = []
+    for el in elements:
         kind = classify(el["tags"])
         at = el.get("center") or el
         if kind is None or "lat" not in at:
             continue
-        places.append((KINDS.index(kind), el["tags"].get("name", "").strip(), round(at["lat"], 5), round(at["lon"], 5)))
-    places = merge(places)
+        out.append((KINDS.index(kind), el["tags"].get("name", "").strip(), round(at["lat"], 5), round(at["lon"], 5)))
+    return out
+
+
+def main():
+    bbox = json.load(open(os.path.join(OUT, "site.json")))["region"]["bbox"]
+    places = merge(rows(overpass.ask(query(overpass.box(bbox, unmerc)), CACHE)))
     with open(os.path.join(OUT, "places.json"), "w", encoding="utf-8") as f:
         json.dump(dict(attribution=overpass.ATTRIBUTION, kinds=KINDS, places=places), f, separators=(",", ":"),
                   ensure_ascii=False)
