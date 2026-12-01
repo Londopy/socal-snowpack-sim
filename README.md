@@ -289,9 +289,9 @@ Some of this agreement is built in by the rules, so treat it as a consistency ch
 - **The ice flag is crude.** It misses wind-scoured faces that are hard without ever melting.
 - **The hourly model is not the daily one.** The findings above come from the daily model. On
   the same simulated winters the hourly model keeps south-facing snow for fewer days (30
-  against 51 at 8,500-9,500 ft), almost never raises a persistent-slab concern, and calls a
-  refrozen crust under recent snow firm rather than ice. None of that has been checked against
-  observations.
+  against 51 at 8,500-9,500 ft), raises a persistent-slab concern about a sixth as often, and
+  calls a refrozen crust under recent snow firm rather than ice. None of that has been checked
+  against observations.
 
 ## Run it
 

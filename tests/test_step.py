@@ -277,6 +277,7 @@ def test_nights_just_below_freezing_are_not_a_stuck_thaw():
 def test_days_and_nights_above_freezing_are_a_stuck_thaw():
     s, wet = wet_by_day(5.0, 2.0)  # never below 3 C
     assert wet[0] < P.levels.considerable <= wet[2]
+    assert wet[2] == pytest.approx(1.5 * 0.4)  # old snow at full melt, raised by half, no corn discount
     assert s.warm_h[2, S] == 72
 
 
@@ -291,3 +292,38 @@ def test_water_is_the_hours_melt_and_rain():
     assert o.water_mm[2, S] > o.water_mm[2, N] >= 0
     _, o = step(old_pack(300), hour(1.0, h=2, precip=3.0, snow_level=4000.0), P)
     assert o.water_mm[2, N] == pytest.approx(3.0)
+
+
+def test_rain_on_bare_ground_is_not_water_into_snow():
+    _, o = step(empty_state((), P), hour(1.0, h=2, precip=3.0, snow_level=4000.0), P)
+    assert (o.water_mm == 0).all()
+
+
+def rain_hour(t_c):
+    return hour(t_c, h=0, precip=3.0, snow_level=4000.0)
+
+
+def test_the_first_freezing_hour_is_not_a_stuck_thaw():
+    s, _ = run(crusted(old_pack(300, hours=72)), [hour(2.0, h=0) for _ in range(30)])
+    _, o = step(s, rain_hour(-2.0), P)
+    assert o.wet[2, N] < P.levels.considerable
+
+
+def test_a_stuck_thaw_takes_a_day_of_warm_air():
+    _, outs = run(crusted(old_pack(300, hours=72)), [rain_hour(2.0) for _ in range(30)])
+    wet = [float(o.wet[2, N]) for o in outs]
+    assert max(wet[:23]) < P.levels.considerable <= min(wet[23:])
+
+
+def test_warm_air_over_dry_snow_is_a_stuck_thaw():
+    s, _ = run(old_pack(300), [hour(0.5, h=0) for _ in range(30)])
+    assert (s.thaw_h == 0).all()  # the surface never held water; only the air was warm
+    _, o = step(s, rain_hour(0.5), P)
+    assert o.wet[2, N] >= P.levels.considerable
+
+
+def test_snow_in_a_warm_spell_keeps_the_stuck_thaw():
+    s, _ = run(old_pack(300), [hour(3.0, h=(4 + i) % 24) for i in range(30)])
+    s, _ = step(s, hour(3.0, h=10, precip=12.0, snow_level=1500.0), P)
+    _, o = step(s, hour(3.0, h=12), P)
+    assert o.wet[2, S] >= P.levels.considerable
