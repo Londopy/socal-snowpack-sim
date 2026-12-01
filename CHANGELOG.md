@@ -12,6 +12,8 @@ what appears on its GitHub release page.
 - The model is now an importable package, `socal_snowpack`, with every threshold in `params.toml`.
 - An hourly version of the model with a layer stack, terrain shading and a snow-level uncertainty
   band, checked against the daily model over 30 simulated winters.
+- The peak list and the terrain download are part of the package (`socal_snowpack.peaks`,
+  `socal_snowpack.terrain`), so other projects can use them.
 - A Baldy Bowl close-up on 3 m USGS terrain with a drawn slab release. It plays only when the model flags the
   headwall's slopes, and is labelled as a drawing, not a prediction.
 - A computed run-out for the same release zone at 40, 80 and 120 cm, from AvaFrame's dense-flow model on a

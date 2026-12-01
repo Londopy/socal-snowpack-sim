@@ -48,3 +48,9 @@ def test_nan_horizon_means_no_shading():
 def test_horizon_with_a_peak_dimension():
     h = np.zeros((34, NB, 8, 36))
     assert hourly_irradiance(40, 10, P, h).shape == (34, NB, 8)
+
+
+def test_fractional_hour_sits_between_whole_hours():
+    east = 2
+    before, between, after = (hourly_irradiance(45, h, P)[east] for h in (11, 11.5, 12))
+    assert before > between > after

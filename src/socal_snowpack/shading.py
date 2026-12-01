@@ -18,15 +18,17 @@ def cell_horizons(dem, rows, cols, res, n_az, max_dist_m):
 
 
 def horizon_by_zone(dem, slope, aspect, res, band_edges_m, n_az=36, max_dist_m=3000.0,
-                    min_slope=30.0, stride=4):
+                    min_slope=30.0, stride=4, mask=None):
     """Median horizon (degrees) over each zone's steep cells, shape (NB, 8, n_az).
 
-    DEM rows run north to south. Zones with no steep cells are NaN.
+    DEM rows run north to south. Zones with no steep cells are NaN. With a mask,
+    only cells where it is true count.
     """
     nb = len(band_edges_m) - 1
     band = np.digitize(dem, band_edges_m) - 1
     sector = np.rint(aspect / 45.0).astype(int) % 8
-    rows, cols = np.nonzero((slope >= min_slope) & (band >= 0) & (band < nb))
+    steep = (slope >= min_slope) & (band >= 0) & (band < nb)
+    rows, cols = np.nonzero(steep if mask is None else steep & mask)
     rows, cols = rows[::stride], cols[::stride]
     h = cell_horizons(dem, rows, cols, res, n_az, max_dist_m)
     zb, za = band[rows, cols], sector[rows, cols]

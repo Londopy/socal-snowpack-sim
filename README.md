@@ -220,7 +220,7 @@ Per-peak slope maps are in [figures/peaks](figures/peaks). Full numbers are in
 
 ## How it works
 
-1. **Terrain** (`src/terrain.py`). Downloads public elevation tiles (AWS Terrain Tiles, built
+1. **Terrain** (`src/socal_snowpack/terrain.py`, run by `src/terrain.py`). Downloads public elevation tiles (AWS Terrain Tiles, built
    from USGS 3DEP, about 16 m per pixel), then computes slope and aspect. Each peak is snapped
    to the local high point and checked against its listed elevation; all 34 agree within 30 ft.
 2. **Weather generator** (`src/socal_snowpack/weather.py`). Random storms, mostly from the S to W, a quarter of
@@ -297,7 +297,7 @@ python src/model.py       # 400 simulated winters, about 20 seconds
 python src/analyze.py     # figures/ and results/
 ```
 
-Add a peak by adding a line to `src/peaks.py`. `terrain.py` will flag it if the coordinates
+Add a peak by adding a line to `src/socal_snowpack/peaks.py`. `terrain.py` will flag it if the coordinates
 don't land on a summit of the listed height.
 
 ### The 3D viewer

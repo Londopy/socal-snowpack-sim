@@ -12,7 +12,11 @@ _erf = np.vectorize(math.erf, otypes=[float])
 
 @dataclass(frozen=True)
 class Forcing:
-    """Weather for one hour. Arrays broadcast to (..., NB, 1)."""
+    """Weather for one hour. Arrays broadcast to (..., NB, 1).
+
+    hour is local solar time at the start of the hour and may be fractional.
+    precip_mm is the total over the hour; every other field is its mean over the hour.
+    """
     t_c: np.ndarray
     precip_mm: np.ndarray
     snow_level_m: np.ndarray
@@ -21,7 +25,7 @@ class Forcing:
     wind_from_deg: np.ndarray
     cloud: np.ndarray
     doy: int
-    hour: int
+    hour: float
     sw_down: np.ndarray | None = None
 
 
