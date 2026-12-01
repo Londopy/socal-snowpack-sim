@@ -25,8 +25,10 @@ and runs courses.</p>
   05-01-26-15, in effect Dec 1, 2026 to Apr 30, 2027 unless lifted early. They and the closed area, which is hatched in red, come
   from the <a href="https://londo.me/baldy-closure-routes/">Mt. Baldy closure routes</a> project. Most are traced by
   computer on a lidar elevation model. They are not GPS tracks and not for navigation: a traced line can cross cliffs,
-  cornices and avalanche paths. While the order is in effect the notice at the top of the page has a Show on map
-  button that hatches the closed area on any map. A link made with the hatching on brings the notice back even
+  cornices and avalanche paths. While the order is in effect the legend has a Closed area switch that hatches the
+  closed area on any map, and the notice at the top of the page has a Show on map button that does the same and
+  takes you to it. Turning
+  the routes on turns the hatching on with them, and the switch takes it off again if you want the routes alone. A link made with the hatching on brings the notice back even
   after it has been dismissed. The hatched area is an approximation, and takes in the ski area and
   the strip along Mt. Baldy Road that the order leaves open; the Forest Service's
   <a href="https://www.fs.usda.gov/r05/angeles/alerts/mt-baldy-conditions">Exhibit B map</a> is the authority on what is
@@ -54,7 +56,8 @@ and runs courses.</p>
   <li><b>Named peaks:</b> the summits in the USGS Geographic Names Information System that fall on the map,
   beside the 34 the model covers, each moved to the highest ground within 150 m of its listed point and given that
   ground's height. Where the USGS lists a name at several points, only the highest is shown, and peaks with only an
-  unofficial name are not in its list. A name is not a route: nothing here says a peak can be reached or skied.</li>
+  unofficial name are not in its list. West Baldy, the 9,988 ft top on the ridge west of Mt. Baldy's summit, is one of
+  those and is added by hand, at the top the terrain shows. A name is not a route: nothing here says a peak can be reached or skied.</li>
   <li><b>Trailheads, parking, camps:</b> trailheads, parking that serves one, named campsites and picnic sites, huts and ranger
   stations, from OpenStreetMap. A symbol on the map does not mean a place is open, has space or can be reached in
   winter; many of these roads are gated when it snows.</li>
