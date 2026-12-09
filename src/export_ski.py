@@ -3,7 +3,8 @@
 Writes site/public/data/ski.json in the same packed form as lines.json. Downhill runs are
 classed by the difficulty OpenStreetMap gives them, and the few it gives none are left out.
 Lifts it marks abandoned go in the "old" class, with the runs of closed areas traced by
-hand in src/old_ski_runs.json.
+hand in src/old_ski_runs.json. A working lift with no run near it is left out: tubing hills
+and an alpine slide have conveyors and a chairlift of their own, and they are not skiing.
 
 The OpenStreetMap data is (c) OpenStreetMap contributors and stays under the Open Database
 License, https://www.openstreetmap.org/copyright, unlike the rest of this repo's data and code.
@@ -17,6 +18,7 @@ import os
 import overpass
 from export_lines import STEP_M, TOLERANCE_M, pack, runs_inside, simplify
 from export_site import merc, unmerc
+from export_summits import metres_apart
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 OUT = os.path.join(ROOT, "site", "public", "data")
@@ -26,6 +28,8 @@ CLASSES = ["easy", "intermediate", "advanced", "lift", "old"]
 DIFFICULTY = {"novice": "easy", "easy": "easy", "intermediate": "intermediate", "advanced": "advanced",
               "expert": "advanced", "freeride": "advanced", "extreme": "advanced"}
 LIFTS = "chair_lift|gondola|cable_car|mixed_lift|drag_lift|t-bar|j-bar|platter|rope_tow|magic_carpet"
+# a working lift further than this from every run serves something other than skiing
+NEAR_RUN_M = 500.0
 
 
 def fetch(bbox):
@@ -40,6 +44,20 @@ def classify(tags):
     if "aerialway" in tags:
         return "old" if tags.get("abandoned") == "yes" or tags.get("disused") == "yes" else "lift"
     return DIFFICULTY.get(tags.get("piste:difficulty"))
+
+
+def ski_ways(ways):
+    """The (tags, points) ways that belong on a ski map: every run, and the lifts that have a
+    run within reach. Abandoned lifts stay, since their runs are the ones traced by hand, and
+    so does a cable car, which is the Palm Springs tramway and is drawn on purpose."""
+    run_points = [p for tags, points in ways if "aerialway" not in tags for p in points]
+
+    def keep(tags, points):
+        if "aerialway" not in tags or classify(tags) == "old" or tags["aerialway"] == "cable_car":
+            return True
+        return any(metres_apart(p, q) <= NEAR_RUN_M for p in points for q in run_points)
+
+    return [(tags, points) for tags, points in ways if keep(tags, points)]
 
 
 def old_areas():
@@ -63,7 +81,8 @@ def main():
     bbox = json.load(open(os.path.join(OUT, "site.json")))["region"]["bbox"]
     counts = dict.fromkeys(CLASSES, 0)
     lines = []
-    ways = [(classify(w["tags"]), [(p["lat"], p["lon"]) for p in w["geometry"]]) for w in fetch(bbox)]
+    found = ski_ways([(w["tags"], [(p["lat"], p["lon"]) for p in w["geometry"]]) for w in fetch(bbox)])
+    ways = [(classify(tags), points) for tags, points in found]
     ways += [("old", run) for run in old_runs()]
     for cls, points in ways:
         if cls is None:
