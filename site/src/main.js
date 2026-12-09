@@ -17,7 +17,7 @@ import { renderFindings } from "./findings.js";
 import { aboutHTML } from "./about.js";
 import { Tour } from "./tour.js";
 import { buildSearch } from "./search.js";
-import { PathLayer, metresBetween } from "./path.js";
+import { PathLayer, metresBetween, trace } from "./path.js";
 import { buildMeasure } from "./measure.js";
 import { buildTrack } from "./track.js";
 import { sunAt, sunSamples, sunTimes, tempAt, clockLabel, timeLabel } from "./sun.js";
@@ -464,6 +464,26 @@ function buildIncidents() {
     // not loaded: ask again, which says so if it fails
     else showExtras("incidents");
   });
+}
+
+// The Palm Springs Aerial Tramway is on every map, whatever is switched on. It is how most
+// people get up San Jacinto, and drawn among the ski lifts it read as one
+let tram = null;
+
+async function loadTram() {
+  try {
+    tram = await getJSON("tram.json");
+  } catch (err) {
+    status(`Couldn't load the tramway's line (${err.message}).`, true);
+    return;
+  }
+  if (!current) return;
+  drawTram();
+  placeMarkers();
+}
+
+function drawTram() {
+  paths.set("tram", tram ? trace([tram.line], groundFor).samples : null);
 }
 
 // the canvases of lines the map can drape: roads, trails and routes in one, ski runs in
@@ -937,6 +957,18 @@ function placeMarkers() {
       markers.set(`summit:${i}`, { el, at, extra: true });
     });
   }
+  const tramAt = tram && current.pos(...tram.line[Math.floor(tram.line.length / 2)]);
+  if (tramAt) {
+    const el = document.createElement("div");
+    el.className = "marker tram";
+    // with the minor peaks: named wherever there is room for it
+    el.dataset.rank = 1.2e4;
+    const label = document.createElement("span");
+    label.textContent = tram.name;
+    el.append(label);
+    box.append(el);
+    markers.set("tram", { el, at: tramAt });
+  }
   if (state.ski) skiAreas.forEach((area, i) => {
     const at = current.pos(area.lat, area.lon);
     if (!at) return;
@@ -1330,6 +1362,7 @@ let retraceTimer = null;
 function retraceSoon() {
   retraceTimer ||= setTimeout(() => {
     retraceTimer = null;
+    drawTram();
     measure.retrace();
     track.retrace();
   }, 400);
@@ -1373,6 +1406,7 @@ async function showPlace(place, cam) {
     scene.roam = region ? roam : () => tiles.update();
   }
   placeMarkers();
+  drawTram();
   measure.retrace();
   track.retrace();
   for (const name in EXTRAS) if (state[name] && !EXTRAS[name].kinds) showExtras(name);
@@ -2172,6 +2206,7 @@ async function boot() {
     status,
   });
   buildClosure();
+  loadTram();
   scene.onFrame(() => {
     tick();
     updateMarkers();

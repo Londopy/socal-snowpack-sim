@@ -374,10 +374,10 @@ weather. Before anything like that is shown to the public it needs, at minimum:
   (SIL Open Font License).
 - Aerial photo around Mt. Baldy: USGS NAIP Plus (USDA NAIP and USGS high-resolution
   orthoimagery; public domain).
-- Ski runs and lifts, and trailheads, campsites and the like: (c)
+- Ski runs and lifts, the Palm Springs tramway, and trailheads, campsites and the like: (c)
   [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License.
-  `site/public/data/ski.json` and `site/public/data/places.json` keep that licence; the MIT
-  licence below does not cover them.
+  `site/public/data/ski.json`, `site/public/data/tram.json` and `site/public/data/places.json` keep
+  that licence; the MIT licence below does not cover them.
 - Summit names: USGS Geographic Names Information System (public domain).
 - Trails and roads: USGS National Map transportation data (National Transportation Dataset,
   built on U.S. Census Bureau TIGER/Line and U.S. Forest Service data; public domain).

@@ -5,6 +5,8 @@ classed by the difficulty OpenStreetMap gives them, and the few it gives none ar
 Lifts it marks abandoned go in the "old" class, with the runs of closed areas traced by
 hand in src/old_ski_runs.json. A working lift with no run near it is left out: tubing hills
 and an alpine slide have conveyors and a chairlift of their own, and they are not skiing.
+Nor is the Palm Springs Aerial Tramway, which goes to site/public/data/tram.json for the map
+to draw on its own.
 
 The OpenStreetMap data is (c) OpenStreetMap contributors and stays under the Open Database
 License, https://www.openstreetmap.org/copyright, unlike the rest of this repo's data and code.
@@ -48,16 +50,23 @@ def classify(tags):
 
 def ski_ways(ways):
     """The (tags, points) ways that belong on a ski map: every run, and the lifts that have a
-    run within reach. Abandoned lifts stay, since their runs are the ones traced by hand, and
-    so does a cable car, which is the Palm Springs tramway and is drawn on purpose."""
+    run within reach. Abandoned lifts stay, since their runs are the ones traced by hand."""
     run_points = [p for tags, points in ways if "aerialway" not in tags for p in points]
 
     def keep(tags, points):
-        if "aerialway" not in tags or classify(tags) == "old" or tags["aerialway"] == "cable_car":
+        if "aerialway" not in tags or classify(tags) == "old":
             return True
         return any(metres_apart(p, q) <= NEAR_RUN_M for p in points for q in run_points)
 
     return [(tags, points) for tags, points in ways if keep(tags, points)]
+
+
+def tramway(ways):
+    """The name and line of the one cable car on the sheet, the Palm Springs Aerial Tramway."""
+    for tags, points in ways:
+        if tags.get("aerialway") == "cable_car":
+            return {"name": tags["name"], "line": [[round(lat, 5), round(lon, 5)] for lat, lon in points]}
+    raise LookupError("no cable car in the OpenStreetMap answer, so there is no tramway to draw")
 
 
 def old_areas():
@@ -81,7 +90,10 @@ def main():
     bbox = json.load(open(os.path.join(OUT, "site.json")))["region"]["bbox"]
     counts = dict.fromkeys(CLASSES, 0)
     lines = []
-    found = ski_ways([(w["tags"], [(p["lat"], p["lon"]) for p in w["geometry"]]) for w in fetch(bbox)])
+    everything = [(w["tags"], [(p["lat"], p["lon"]) for p in w["geometry"]]) for w in fetch(bbox)]
+    with open(os.path.join(OUT, "tram.json"), "w", encoding="utf-8") as f:
+        json.dump(dict(attribution=overpass.ATTRIBUTION, **tramway(everything)), f, separators=(",", ":"))
+    found = ski_ways(everything)
     ways = [(classify(tags), points) for tags, points in found]
     ways += [("old", run) for run in old_runs()]
     for cls, points in ways:

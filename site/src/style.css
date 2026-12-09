@@ -555,6 +555,13 @@ legend { padding: 0; margin-bottom: 8px; }
 .k-hard { border-top: 3px solid #141414; box-shadow: 0 0 0 1.5px #f4f1e6; }
 .k-lift { border-top: 2px solid #e8590c; }
 .k-old { border-top: 2px dashed #e8590c; }
+/* the tramway: a cableway's dash and dot, in the map's own ink in both themes */
+.paths .tram .case { stroke: #f4f3ec; stroke-width: 5; }
+.paths .tram .line { stroke: #2b2a33; stroke-width: 2; stroke-dasharray: 9 4 1.5 4; }
+.marker.tram { pointer-events: none; cursor: default; font-weight: 500; }
+.marker.tram::after { display: none; }
+.tram-key { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.k-tram { display: inline-block; width: 26px; margin-right: 7px; vertical-align: 3px; border-top: 2px dashed #2b2a33; box-shadow: 0 0 0 1.5px #f4f3ec; }
 .ski-key { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; margin: 8px 0 0; font-size: 13px; }
 .ski-key span { display: flex; align-items: center; gap: 7px; }
 .ski-key i { flex: none; width: 22px; }
