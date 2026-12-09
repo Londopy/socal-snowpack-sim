@@ -265,7 +265,7 @@ void main() {
       col = mix(col, srgb(vec3(0.93, 0.86, 0.72)) * (0.55 + 0.5 * lit), soft * cover * 0.6);
       col = mix(col, uFreezeColor[2] * light, frozen * cover * 0.5);
     } else {
-      col = mix(col, uFreezeColor[0] * light, corn * cover * 0.45);
+      col = mix(col, uFreezeColor[0] * light, corn * cover * 0.7);
       col = mix(col, uFreezeColor[1] * light, cycled * (1.0 - corn) * cover * 0.5);
       col = mix(col, uFreezeColor[2] * light, iceAllDay * cover * 0.55);
     }
