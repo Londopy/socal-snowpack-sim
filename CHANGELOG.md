@@ -31,8 +31,8 @@ what appears on its GitHub release page.
 - A finer level of detail around Mt. Baldy and Baldy Bowl, built into the site: lidar terrain at about 4 m
   with a 1 m aerial photo and lidar shading.
 - Peak views sharpen to about 8 m as you zoom in.
-- On the Mt. Baldy sheet, optional routes that stay outside the current area closure, with the approximate
-  outline of the closed area. They are traced, not GPS tracks, and marked as not for navigation.
+- On the Mt. Baldy sheet, optional routes that stayed outside the December 2026 area closure, with the approximate
+  outline of the closed area while the order lasted. They are traced, not GPS tracks, and marked as not for navigation.
 - A notice of the Mt. Baldy area closure (Forest Order 05-01-26-15) that takes itself down when the order ends.
   While it is up, its Show on map button hatches the approximate closed area on any map.
 - A preview image and description when the site's link is shared.
@@ -67,6 +67,8 @@ what appears on its GitHub release page.
 
 ### Changed
 
+- The Mt. Baldy closure notice, its switch and the hatching no longer show: the Forest Service ended Forest Order
+  05-01-26-15 on December 7, 2026.
 - The lidar hillshade layer works on the three-ranges map, shaded from the terrain where there is no lidar image.
   It used to be greyed out until a peak was open.
 - On the three-ranges map a drag now moves the map and a right-drag turns it. Peak views still orbit.

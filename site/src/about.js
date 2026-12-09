@@ -21,18 +21,14 @@ and runs courses.</p>
   lidar wherever it has been flown; the painted relief borrows its fine detail. On the three-ranges map only the ground
   round Mt. Baldy has a lidar image, so elsewhere the same grey shading is worked out from the terrain on screen.</li>
   <li><b>Satellite and topo:</b> USGS National Map imagery and topo basemaps, loaded live.</li>
-  <li><b>Routes</b> (on the Mt. Baldy sheet): approaches that stay outside the Mt. Baldy area closure, Forest Order
-  05-01-26-15, in effect Dec 1, 2026 to Apr 30, 2027 unless lifted early. They and the closed area, which is hatched in red, come
-  from the <a href="https://londo.me/baldy-closure-routes/">Mt. Baldy closure routes</a> project. Most are traced by
+  <li><b>Routes</b> (on the Mt. Baldy sheet): approaches that stayed outside the Mt. Baldy area closure, Forest Order
+  05-01-26-15. The order ran from Dec 1, 2026 and was written to last until Apr 30, 2027; the Forest Service ended it on
+  Dec 7, 2026, so the closed area is no longer drawn and its notice is gone. The routes come from the
+  <a href="https://londo.me/baldy-closure-routes/">Mt. Baldy closure routes</a> project. Most are traced by
   computer on a lidar elevation model. They are not GPS tracks and not for navigation: a traced line can cross cliffs,
-  cornices and avalanche paths. While the order is in effect the legend has a Closed area switch that hatches the
-  closed area on any map, and the notice at the top of the page has a Show on map button that does the same and
-  takes you to it. Turning
-  the routes on turns the hatching on with them, and the switch takes it off again if you want the routes alone. A link made with the hatching on brings the notice back even
-  after it has been dismissed. The hatched area is an approximation, and takes in the ski area and
-  the strip along Mt. Baldy Road that the order leaves open; the Forest Service's
-  <a href="https://www.fs.usda.gov/r05/angeles/alerts/mt-baldy-conditions">Exhibit B map</a> is the authority on what is
-  closed.</li>
+  cornices and avalanche paths. The area can be closed again when conditions change; the Forest Service's
+  <a href="https://www.fs.usda.gov/r05/angeles/alerts/mt-baldy-conditions">Mt. Baldy conditions page</a> is the
+  authority on what is open.</li>
   <li><b>Ski runs:</b> downhill runs and lifts from OpenStreetMap, coloured by the difficulty it gives them: Mountain
   High, Mt. Baldy, Snow Summit, Bear Mountain, Snow Valley and Mt. Waterman, plus the Palm Springs tramway. Dashed lines are lifts it marks abandoned,
   such as the Kratka Ridge single chair, and the old runs of Kratka Ridge and of Snow Forest above Big Bear Lake, which
@@ -70,8 +66,8 @@ and runs courses.</p>
   the figures sharpen as you zoom in, and at about 8 m a pixel they still smooth over cliffs and gullies. It is a ruler,
   not a route.</li>
   <li><b>Your own track:</b> Add a GPX track, or drop a GPX file on the map, and its track or route is drawn in yellow
-  with the same figures and profile as a measured line, so you can hold it against the slope angle, the hours of
-  sun or the closure. The file is read by the page in your browser and is not sent anywhere; it is gone when you
+  with the same figures and profile as a measured line, so you can hold it against the slope angle or the hours of
+  sun. The file is read by the page in your browser and is not sent anywhere; it is gone when you
   close or reload the page. Its climb and slope come from the map's terrain, not the heights your device logged,
   and a track that has been recorded says nothing about whether the ground under it is safe.</li>
   <li><b>Recorded avalanches:</b> a red diamond marks an avalanche with a published account: a news report, a

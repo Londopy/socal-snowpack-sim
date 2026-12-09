@@ -124,8 +124,9 @@ function writeHash() {
     if (state.summits) h.set("n", "1");
     if (state.places) h.set("a", "1");
     if (state.incidents) h.set("i", "1");
-    if (state.closure) h.set("z", "1");
-    else if (routesOn()) h.set("z", "0");
+    // nothing to say about the hatching once the order has ended
+    if (closureOn()) h.set("z", "1");
+    else if (routesOn() && Date.now() < CLOSURE_ENDS) h.set("z", "0");
     if (state.view) h.set("v", state.view);
     if (roamed && current?.kind === "region") h.set("c", camString());
     h.set("w", state.winter);
@@ -1038,8 +1039,9 @@ function updateMarkers() {
 
 const NICE = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000];
 // the notice takes itself down when the order runs out, and stays hidden once dismissed.
-// Its button for hatching the closed area on the map goes with it
-const CLOSURE_ENDS = new Date(2027, 4, 1);
+// Its button for hatching the closed area on the map goes with it.
+// The order was written to run to 30 April 2027; the Forest Service ended it on 7 December 2026
+const CLOSURE_ENDS = new Date(2026, 11, 7);
 // latitude, longitude, distance, heading and tilt that take in the whole closed area
 const CLOSURE_VIEW = [34.262, -117.627, 17000, 0, 38];
 

@@ -43,10 +43,10 @@ switch the map, and play a dry, typical or big simulated winter day by day.
   </tr>
 </table>
 
-- **Map layers:** painted relief, USGS satellite, USGS topo, 3DEP lidar hillshade, slope angle, aspect, with optional trails and roads, and on the Mt. Baldy sheet the routes that stay outside its current closure.
+- **Map layers:** painted relief, USGS satellite, USGS topo, 3DEP lidar hillshade, slope angle, aspect, with optional trails and roads, and on the Mt. Baldy sheet the routes that stayed outside its December 2026 closure.
 - **Search:** type a name to go to a peak, another named summit, a trailhead, a campsite or the like.
 - **Measure:** click points on the map for the distance, climb and steepest ground along the line, with an elevation profile.
-- **Your own track:** drop a GPX file on the map to see your track against slope angle, hours of sun or the closure. It is read in the browser and never uploaded.
+- **Your own track:** drop a GPX file on the map to see your track against slope angle or hours of sun. It is read in the browser and never uploaded.
 - **Free roaming:** zoom into any map and the terrain sharpens to about 8 m as you go, and to about 4 m with a 1 m aerial photo around Mt. Baldy. Tab to the map and it works from the keyboard too.
 - **Sun and shadows:** a day clock lights the terrain from the real sun and casts the ridges' shadows, with sunrise, sunset and the sun's path. An Hours of sun layer adds up the direct sun each slope would get that day under a clear sky.
 - **Recorded avalanches:** slides with a published account, placed on the map with a link to each source. Real events, kept apart from the simulation.
