@@ -22,7 +22,7 @@ show up on which aspects and elevations, and for how long.
 </p>
 
 <p align="center">
-  <a href="https://londo.me/socal-snowpack-sim/"><img src="docs/storm.gif" width="880" alt="A simulated storm on Mt. Baldy in the 3D viewer: storm-slab hatching spreads over the steep slopes, then fades over the following days"></a>
+  <a href="https://londo.me/socal-snowpack-sim/"><img src="docs/storm.gif" width="880" alt="A simulated storm on Mt. Baldy in the 3D viewer: a violet storm-slab wash spreads over the steep slopes, then fades over the following days"></a>
   <br>
   <sub>A simulated storm on Mt. Baldy and the days after it, in the <a href="https://londo.me/socal-snowpack-sim/">3D viewer</a>.</sub>
 </p>
@@ -35,10 +35,10 @@ switch the map, and play a dry, typical or big simulated winter day by day.
 <table>
   <tr>
     <td width="50%"><img src="docs/overview.jpg" alt="The three ranges as a painted relief map with all 34 peaks labelled"><br><sub><b>All three ranges.</b> Click a peak to fly in.</sub></td>
-    <td width="50%"><img src="docs/baldy.jpg" alt="Mt. Baldy with storm-slab hatching and wet-snow stipple on its steep slopes"><br><sub><b>Avalanche problems on the slopes.</b> Hatching only on 30 degrees and up.</sub></td>
+    <td width="50%"><img src="docs/baldy.jpg" alt="Mt. Baldy with a violet storm-slab wash and an olive wet-snow wash on its steep slopes"><br><sub><b>Avalanche problems on the slopes.</b> Coloured only on 30 degrees and up.</sub></td>
   </tr>
   <tr>
-    <td width="50%"><img src="docs/freeze.jpg" alt="Freeze-thaw view on Mt. Baldy: ink patterns for slopes that cycled, corn and ice"><br><sub><b>Freeze-thaw.</b> Cycles, corn and ice, with a day clock.</sub></td>
+    <td width="50%"><img src="docs/freeze.jpg" alt="Freeze-thaw view on Mt. Baldy: gold where the snow has turned to corn, light blue where it thawed and refroze"><br><sub><b>Freeze-thaw.</b> Cycles, corn and ice, with a day clock.</sub></td>
     <td width="50%"><img src="docs/slope.jpg" alt="Mt. Baldy coloured by slope angle classes from 25 to 45 degrees and steeper"><br><sub><b>Real map layers.</b> Slope angle here; also satellite, USGS topo, lidar and aspect.</sub></td>
   </tr>
 </table>
