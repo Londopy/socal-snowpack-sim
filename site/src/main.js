@@ -6,7 +6,7 @@ import "@fontsource/barlow-condensed/600.css";
 import "./style.css";
 import * as THREE from "three";
 import { Scene } from "./scene.js";
-import { loadHeights, loadImage, heightAt } from "./terrain.js";
+import { loadHeights, loadImage, heightAt, behindGround } from "./terrain.js";
 import { stitch } from "./imagery.js";
 import { Tiles } from "./tiles.js";
 import { Lines, MAP_LINES, SKI_LINES, CLOSURE_LINES } from "./lines.js";
@@ -1064,6 +1064,9 @@ function updateMarkers() {
   const shown = [];
   for (const m of markers.values()) {
     const s = scene.project(m.at.x, m.at.y, m.at.z);
+    // the sheet's own grid, not the finer tiles, as this runs for every marker in every frame the
+    // map moves; a focused marker stays, so moving the map never takes the focus off it
+    s.visible &&= m.el === document.activeElement || !behindGround(current.dem, current.width, current.depth, scene.uniforms.uExag.value, scene.camera.position, m.at);
     m.el.style.display = s.visible ? "" : "none";
     m.el.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
     m.s = s;

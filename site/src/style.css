@@ -552,7 +552,7 @@ legend { padding: 0; margin-bottom: 8px; }
 .lines i { width: 26px; margin-left: 2px; }
 /* the map draws these the same in light and dark, so the samples keep the map's own colours */
 .k-road { height: 2px; background: #2b2a33; box-shadow: 0 0 0 1.5px #f4f1e6; }
-.k-trail { border-top: 2px dashed #b23c25; }
+.k-trail { border-top: 3px dashed #b23c25; }
 .k-route { border-top: 3px dotted #c2189a; }
 .closure-key { margin: 8px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
 .closure-key i { display: inline-block; width: 22px; margin-right: 7px; vertical-align: -1px; }
