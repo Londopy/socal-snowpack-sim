@@ -23,12 +23,10 @@
   <body>
     <button type="button" class="skip" id="skip-map">Skip to the map</button>
     <div class="sheet" id="sheet">
-      <aside class="notice" id="closure" hidden aria-label="Mt. Baldy closure">
-        <p><b>Mt. Baldy area closed</b> Dec 1, 2026 to Apr 30, 2027, on trail or off, by Forest Order 05-01-26-15. It can lift early: check the
-          <a href="https://www.fs.usda.gov/r05/angeles/alerts/mt-baldy-conditions">Forest Service alert page</a>. See the
-          <a href="https://londo.me/baldy-closure-routes/">peaks and routes that stay outside it</a>.</p>
+      <aside class="notice" id="closure" hidden aria-label="Mt. Baldy status">
+        <p><b>Mt. Baldy is open again.</b> The Forest Service ended its closure order on Dec 7, 2026, but it can close the area again when the weather turns. Keep an eye on the
+          <a href="https://www.fs.usda.gov/r05/angeles/alerts/mt-baldy-conditions">Forest Service alert page</a> before you go.</p>
         <div class="notice-actions">
-          <button type="button" id="closure-show" aria-pressed="false" title="Hatch the approximate closed area on the map">Show on map</button>
           <button type="button" id="closure-hide" title="Take this notice down for good">Dismiss</button>
         </div>
       </aside>
@@ -160,7 +158,7 @@
               <label class="toggle wide" title="Trailheads, parking by trailheads, named campsites and picnic sites, huts and ranger stations, from OpenStreetMap"><input type="checkbox" id="places" /> Trailheads, parking, camps</label>
               <label class="toggle wide" title="Avalanches that someone reported, each with a link to the account. Not a full record"><input type="checkbox" id="incidents" /> Recorded avalanches <i class="k-incident" aria-hidden="true"></i></label>
               <label class="toggle wide" id="closure-toggle" hidden title="Hatch the approximate area closed by Forest Order 05-01-26-15"><input type="checkbox" id="closure-switch" /> Closed area <i class="k-closure" aria-hidden="true"></i></label>
-              <label class="toggle" id="routes-toggle" hidden title="Routes that stay outside the Mt. Baldy closure, most traced by computer on a lidar model. Not GPS tracks and not for navigation"><input type="checkbox" id="routes" /> Routes <i class="k-route" aria-hidden="true"></i></label>
+              <label class="toggle" id="routes-toggle" hidden title="Routes that stayed outside the Mt. Baldy closure of December 2026, most traced by computer on a lidar model. Not GPS tracks and not for navigation"><input type="checkbox" id="routes" /> Routes <i class="k-route" aria-hidden="true"></i></label>
             </div>
             <p class="ski-key" id="ski-key" hidden>
               <span><i class="k-easy" aria-hidden="true"></i>Easier</span>
@@ -187,10 +185,9 @@
               <ul>
                 <li>Every leg marked traced or schematic on the maps was drawn by a computer along ridges and valleys on USGS lidar elevation data at about 4 m pixels. The terrain is sharp; the line choice is still a computer's guess. That covers routes 2, 3, 4, 5, 7, 8, 10 and 11, plus the short summit spurs on 6 and 9. Those lines can be off by tens of meters and can run across cliffs, cornices and avalanche paths.</li>
                 <li>Route 3 (Fish Fork) is schematic only. It shows roughly where the route goes, nothing more.</li>
-                <li>The closure area is my approximation. It leaves out the ski area carve-out and the strip along Mt. Baldy Road. The official Exhibit B map is the authority.</li>
                 <li>On a GPS screen a guessed line looks exactly as trustworthy as a real trail. Use these to plan at home, not to follow in the field.</li>
               </ul>
-              <p><i class="k-route" aria-hidden="true"></i> routes that stay outside the closure. They are numbered on the maps at
+              <p><i class="k-route" aria-hidden="true"></i> routes that stayed outside the closure of December 2026, which has ended. They are numbered on the maps at
                 <a href="https://londo.me/baldy-closure-routes/">Mt. Baldy closure routes</a>.</p>
             </div>
             <div class="track-add">

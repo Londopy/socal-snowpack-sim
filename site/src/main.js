@@ -124,8 +124,9 @@ function writeHash() {
     if (state.summits) h.set("n", "1");
     if (state.places) h.set("a", "1");
     if (state.incidents) h.set("i", "1");
-    if (state.closure) h.set("z", "1");
-    else if (routesOn()) h.set("z", "0");
+    // nothing to say about the hatching once the order has ended
+    if (closureOn()) h.set("z", "1");
+    else if (routesOn() && Date.now() < CLOSURE_ENDS) h.set("z", "0");
     if (state.view) h.set("v", state.view);
     if (roamed && current?.kind === "region") h.set("c", camString());
     h.set("w", state.winter);
@@ -231,7 +232,10 @@ function buildControls() {
       setLines();
     });
   }
-  $("closure-switch").addEventListener("change", (e) => showClosure(e.target.checked));
+  $("closure-switch").addEventListener("change", (e) => {
+    state.closure = e.target.checked;
+    setLines();
+  });
   const wb = $("winters");
   for (const w of Object.values(winters)) {
     const b = document.createElement("button");
@@ -276,7 +280,6 @@ function syncControls() {
   $("incidents").checked = state.incidents;
   $("incident-key").hidden = !state.incidents;
   if (!state.incidents && incidentAt != null) showIncident(null);
-  $("closure-show").setAttribute("aria-pressed", closureOn());
   $("closure-switch").checked = closureOn();
   $("closure-toggle").hidden = Date.now() >= CLOSURE_ENDS;
   $("closure-key").hidden = !closureOn();
@@ -494,18 +497,9 @@ function routesOn() {
   return state.routes && state.peak === "baldy";
 }
 
-// The closed area is hatched while its switch in the legend is on, which the button on the
-// notice also works. Never once the order has run out
+// The closed area is hatched while its switch in the legend is on. Never once the order has run out
 function closureOn() {
   return Date.now() < CLOSURE_ENDS && state.closure;
-}
-
-// The switch in the legend only draws the hatching, like any other layer. The notice's button
-// also goes and looks at the area when it is off the sheet, out of view or a speck from far out
-function showClosure(on, go = false) {
-  state.closure = on;
-  setLines();
-  if (on && go && current && !closureInView()) lookAt(CLOSURE_VIEW);
 }
 
 // an overlay's files are only fetched the first time one of its switches is turned on
@@ -516,7 +510,7 @@ async function setLines() {
   writeHash();
   syncControls();
   const place = current;
-  // the notice's buttons work before the first sheet has loaded, when there is nothing to drape
+  // the switches work before the first sheet has loaded, when there is nothing to drape
   if (!place) return;
   const wanted = { lines: state.roads || state.trails || routesOn(), ski: state.ski, closure: closureOn() };
   for (const [name, o] of Object.entries(OVERLAYS)) {
@@ -1037,36 +1031,25 @@ function updateMarkers() {
 }
 
 const NICE = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000];
-// the notice takes itself down when the order runs out, and stays hidden once dismissed.
-// Its button for hatching the closed area on the map goes with it
-const CLOSURE_ENDS = new Date(2027, 4, 1);
-// latitude, longitude, distance, heading and tilt that take in the whole closed area
-const CLOSURE_VIEW = [34.262, -117.627, 17000, 0, 38];
-
-function closureInView() {
-  const at = current.pos(CLOSURE_VIEW[0], CLOSURE_VIEW[1]);
-  if (!at || !scene.project(at.x, at.y, at.z).visible) return false;
-  return current.kind !== "region" || scene.controls.getDistance() < 40000;
-}
+// The order that closed the Mt. Baldy area was written to run to 30 April 2027; the Forest
+// Service ended it on 7 December 2026. The switch for hatching the closed area went with it
+const CLOSURE_ENDS = new Date(2026, 11, 7);
+// The area can be closed again at short notice, so the notice at the top says it is open and
+// to keep watch. It stays until it is dismissed, or the season the order was written for is over
+const WATCH_ENDS = new Date(2027, 4, 1);
 
 function buildClosure() {
-  const key = "closure-05-01-26-15-hidden";
+  const key = "baldy-open-watch-hidden";
   let dismissed = false;
   try {
     dismissed = localStorage.getItem(key) === "1";
   } catch {
     // storage can be blocked; the notice then shows on every visit
   }
-  const over = Date.now() >= CLOSURE_ENDS;
-  // A link that asks for the hatching brings a dismissed notice back for the visit, so there
-  // is still a button to switch it off with
-  $("closure").hidden = over || (dismissed && !state.closure);
-  if (over) state.closure = false;
-  $("closure-show").addEventListener("click", () => showClosure(!state.closure, true));
+  $("closure").hidden = dismissed || Date.now() >= WATCH_ENDS;
+  if (Date.now() >= CLOSURE_ENDS) state.closure = false;
   $("closure-hide").addEventListener("click", () => {
     $("closure").hidden = true;
-    state.closure = false;
-    setLines();
     try {
       localStorage.setItem(key, "1");
     } catch {
