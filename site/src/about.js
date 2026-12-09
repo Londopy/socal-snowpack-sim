@@ -31,11 +31,14 @@ and runs courses.</p>
   <a href="https://www.fs.usda.gov/r05/angeles/alerts/mt-baldy-conditions">Mt. Baldy conditions page</a> is the
   authority on what is open.</li>
   <li><b>Ski runs:</b> downhill runs and lifts from OpenStreetMap, coloured by the difficulty it gives them: Mountain
-  High, Mt. Baldy, Snow Summit, Bear Mountain, Snow Valley and Mt. Waterman, plus the Palm Springs tramway. Dashed lines are lifts it marks abandoned,
+  High, Mt. Baldy, Snow Summit, Bear Mountain, Snow Valley and Mt. Waterman. Dashed lines are lifts it marks abandoned,
   such as the Kratka Ridge single chair, and the old runs of Kratka Ridge and of Snow Forest above Big Bear Lake, which
   are traced by eye along the cleared swaths in an aerial photo and only approximate. Those two are named on the map
   with when they closed, as local history pages give it. A run on the map is not a statement that an area is
   open.</li>
+  <li><b>Palm Springs Aerial Tramway:</b> drawn on the three-ranges map as a dash-and-dot line with its name, whatever
+  is switched on. It runs up the east side of San Jacinto. It is a tramway, not a ski lift, and no ski area is at the
+  top of it. Its line is from OpenStreetMap.</li>
   <li><b>Sun and shadows:</b> switch on the day clock and the terrain is lit from where the sun is at that hour on that
   date, with the shadows the ridges cast. The clock shows sunrise and sunset over a flat horizon and the sun's path
   across the sky, turned to match the map. Its times are local solar time, which stays within about half an hour of
@@ -136,9 +139,9 @@ here, the page title and your screen width.</p>
   Map. US Government works, public domain.</li>
   <li>Aerial photo around Mt. Baldy: USGS NAIP Plus, which is USDA NAIP and USGS high-resolution orthoimagery. Public
   domain.</li>
-  <li>Ski runs and lifts, and trailheads, campsites and the like: &copy;
+  <li>Ski runs and lifts, the tramway, and trailheads, campsites and the like: &copy;
   <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, under the Open Database License.
-  Those two data files keep that licence.</li>
+  Those three data files keep that licence.</li>
   <li>Summit names: USGS Geographic Names Information System. Public domain.</li>
   <li>Trails and roads: USGS The National Map, National Transportation Dataset, built on U.S. Census Bureau TIGER/Line and
   U.S. Forest Service data. Public domain.</li>

@@ -23,6 +23,46 @@ def test_an_area_is_labelled_in_the_middle_of_its_runs():
     assert es.label_point(area) == (34.15, -117.25)
 
 
+RUN = ({"piste:type": "downhill", "piste:difficulty": "easy"}, [(34.2300, -116.8900), (34.2280, -116.8880)])
+
+
+def test_a_lift_beside_a_run_is_a_ski_lift():
+    chair = ({"aerialway": "chair_lift"}, [(34.2305, -116.8905), (34.2275, -116.8875)])
+    assert es.ski_ways([RUN, chair]) == [RUN, chair]
+
+
+def test_a_working_lift_with_no_run_near_it_is_left_out():
+    # a tubing hill's conveyor three kilometres from the nearest run
+    carpet = ({"aerialway": "magic_carpet"}, [(34.2585, -116.8670), (34.2586, -116.8676)])
+    slide = ({"aerialway": "chair_lift"}, [(34.2383, -116.9208), (34.2390, -116.9200)])
+    assert es.ski_ways([RUN, carpet, slide]) == [RUN]
+
+
+def test_an_abandoned_lift_is_kept_though_its_runs_are_gone():
+    single = ({"aerialway": "chair_lift", "abandoned": "yes"}, [(34.3513, -117.8973), (34.3530, -117.8990)])
+    assert es.ski_ways([RUN, single]) == [RUN, single]
+
+
+TRAM = ({"aerialway": "cable_car", "name": "Palm Springs Aerial Tramway"}, [(33.83681, -116.61412), (33.81302, -116.63897)])
+
+
+def test_the_tramway_is_not_a_ski_lift():
+    assert es.ski_ways([RUN, TRAM]) == [RUN]
+
+
+def test_a_cable_car_is_not_a_ski_lift_even_beside_a_run():
+    beside = ({"aerialway": "cable_car", "name": "Tram"}, [(34.2302, -116.8902), (34.2278, -116.8878)])
+    assert es.ski_ways([RUN, beside]) == [RUN]
+
+
+def test_the_tramway_is_exported_on_its_own_with_its_name():
+    chair = ({"aerialway": "chair_lift"}, [(34.2305, -116.8905), (34.2275, -116.8875)])
+    assert es.tramway([RUN, chair, TRAM]) == {
+        "name": "Palm Springs Aerial Tramway",
+        "line": [[33.83681, -116.61412], [33.81302, -116.63897]],
+    }
+
+
 def test_every_old_area_has_a_label():
     assert all(area["label"] for area in es.old_areas())
 
