@@ -23,7 +23,8 @@ and runs courses.</p>
   <li><b>Satellite and topo:</b> USGS National Map imagery and topo basemaps, loaded live.</li>
   <li><b>Routes</b> (on the Mt. Baldy sheet): approaches that stayed outside the Mt. Baldy area closure, Forest Order
   05-01-26-15. The order ran from Dec 1, 2026 and was written to last until Apr 30, 2027; the Forest Service ended it on
-  Dec 7, 2026, so the closed area is no longer drawn and its notice is gone. The routes come from the
+  Dec 7, 2026, so the closed area is no longer drawn, and the notice at the top of the page now says the area is
+  open and to watch for it closing again. The routes come from the
   <a href="https://londo.me/baldy-closure-routes/">Mt. Baldy closure routes</a> project. Most are traced by
   computer on a lidar elevation model. They are not GPS tracks and not for navigation: a traced line can cross cliffs,
   cornices and avalanche paths. The area can be closed again when conditions change; the Forest Service's

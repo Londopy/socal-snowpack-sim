@@ -67,8 +67,8 @@ what appears on its GitHub release page.
 
 ### Changed
 
-- The Mt. Baldy closure notice, its switch and the hatching no longer show: the Forest Service ended Forest Order
-  05-01-26-15 on December 7, 2026.
+- The Mt. Baldy notice is now a yellow reminder that the area is open and can close again: the Forest Service
+  ended Forest Order 05-01-26-15 on December 7, 2026. The Closed area switch and the hatching no longer show.
 - The lidar hillshade layer works on the three-ranges map, shaded from the terrain where there is no lidar image.
   It used to be greyed out until a peak was open.
 - On the three-ranges map a drag now moves the map and a right-drag turns it. Peak views still orbit.
