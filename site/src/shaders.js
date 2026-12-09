@@ -301,7 +301,8 @@ void main() {
   vec3 ln = uOwnLines ? texture2D(uTileLines, vUv).rgb : texture2D(uLines, suv).rgb;
   col = mix(col, uCase, stroke(ln.r, 2.2, perPixel) * uShow.x * 0.85);
   col = mix(col, uRoad, stroke(ln.r, 0.9, perPixel) * uShow.x);
-  col = mix(col, uTrail, stroke(ln.g, 0.9, perPixel) * uShow.y);
+  col = mix(col, uCase, stroke(ln.g, 2.4, perPixel) * uShow.y * 0.6);
+  col = mix(col, uTrail, stroke(ln.g, 1.5, perPixel) * uShow.y);
   col = mix(col, uRoute, stroke(ln.b, 1.3, perPixel) * uShow.z);
 
   if (uShowSki) {
