@@ -43,10 +43,10 @@ switch the map, and play a dry, typical or big simulated winter day by day.
   </tr>
 </table>
 
-- **Map layers:** painted relief, USGS satellite, USGS topo, 3DEP lidar hillshade, slope angle, aspect, with optional trails and roads, and on the Mt. Baldy sheet the routes that stay outside its current closure.
+- **Map layers:** painted relief, USGS satellite, USGS topo, 3DEP lidar hillshade, slope angle, aspect, with optional trails and roads, and on the Mt. Baldy sheet the routes that stayed outside its December 2026 closure.
 - **Search:** type a name to go to a peak, another named summit, a trailhead, a campsite or the like.
 - **Measure:** click points on the map for the distance, climb and steepest ground along the line, with an elevation profile.
-- **Your own track:** drop a GPX file on the map to see your track against slope angle, hours of sun or the closure. It is read in the browser and never uploaded.
+- **Your own track:** drop a GPX file on the map to see your track against slope angle or hours of sun. It is read in the browser and never uploaded.
 - **Free roaming:** zoom into any map and the terrain sharpens to about 8 m as you go, and to about 4 m with a 1 m aerial photo around Mt. Baldy. Tab to the map and it works from the keyboard too.
 - **Sun and shadows:** a day clock lights the terrain from the real sun and casts the ridges' shadows, with sunrise, sunset and the sun's path. An Hours of sun layer adds up the direct sun each slope would get that day under a clear sky.
 - **Backcountry ski runs:** nine named runs, from Baldy Bowl to Snow Creek, each drawn as the fall line from its top with links to where the name comes from. Computed lines, not tracks.
@@ -336,7 +336,7 @@ another. `python src/export_routes.py path/to/routes.kml` converts the unofficia
 `python src/export_summits.py` lists the named summits on the map from the USGS Geographic
 Names Information System. `python src/export_places.py` pulls trailheads, campsites and the like from OpenStreetMap.
 `python src/export_ski.py` pulls ski runs and lifts from OpenStreetMap and adds the hand-traced
-old runs in `src/old_ski_runs.json`. `python src/export_lines.py` rebuilds the trails and roads in `site/public/data/lines.json`
+old runs in `src/old_ski_runs.json`; it also writes the Palm Springs tramway's line to `tram.json`. `python src/export_lines.py` rebuilds the trails and roads in `site/public/data/lines.json`
 from the USGS National Map (it caches the downloads in `data/lines/`).
 
 The Baldy Bowl close-up has its own two steps. `python src/export_bowl.py` pulls the 3 m grid and
@@ -375,10 +375,10 @@ weather. Before anything like that is shown to the public it needs, at minimum:
   (SIL Open Font License).
 - Aerial photo around Mt. Baldy: USGS NAIP Plus (USDA NAIP and USGS high-resolution
   orthoimagery; public domain).
-- Ski runs and lifts, and trailheads, campsites and the like: (c)
+- Ski runs and lifts, the Palm Springs tramway, and trailheads, campsites and the like: (c)
   [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License.
-  `site/public/data/ski.json` and `site/public/data/places.json` keep that licence; the MIT
-  licence below does not cover them.
+  `site/public/data/ski.json`, `site/public/data/tram.json` and `site/public/data/places.json` keep
+  that licence; the MIT licence below does not cover them.
 - Summit names: USGS Geographic Names Information System (public domain).
 - Trails and roads: USGS National Map transportation data (National Transportation Dataset,
   built on U.S. Census Bureau TIGER/Line and U.S. Forest Service data; public domain).

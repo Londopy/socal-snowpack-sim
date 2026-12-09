@@ -70,7 +70,7 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
     "index strip strip";
 }
 
-/* a closure notice has to read the same in both themes, so its colours are fixed */
+/* a caution, in the yellow of one. It has to read the same in both themes, so its colours are fixed */
 .notice {
   grid-area: notice;
   order: -1;
@@ -79,17 +79,17 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
   align-items: center;
   justify-content: space-between;
   padding: 7px 28px;
-  background: #b23c25;
-  color: #fff;
+  background: #f2c230;
+  color: #2b2a33;
   font-size: 14px;
 }
 .notice p { margin: 0; max-width: 120ch; }
-.notice a { text-decoration-color: #fff; }
-.notice a:hover { color: #fff; text-decoration-thickness: 2px; }
-.notice :focus-visible { outline-color: #fff; }
+.notice a { text-decoration-color: #2b2a33; }
+.notice a:hover { color: #2b2a33; text-decoration-thickness: 2px; }
+.notice :focus-visible { outline-color: #2b2a33; }
 .notice button {
   flex: none;
-  border: 1.5px solid #fff;
+  border: 1.5px solid #2b2a33;
   background: transparent;
   padding: 3px 10px 2px;
   font: 600 13px var(--cond);
@@ -97,10 +97,9 @@ h1, h2, h3 { margin: 0; font-weight: 600; }
   text-transform: uppercase;
   cursor: pointer;
 }
-.notice button[aria-pressed="true"] { background: #fff; color: #b23c25; }
 /* a touch screen keeps :hover on after a tap, which would leave a button looking pressed */
 @media (hover: hover) {
-  .notice button:hover { background: #fff; color: #b23c25; }
+  .notice button:hover { background: #2b2a33; color: #f2c230; }
 }
 .notice-actions { flex: none; display: flex; gap: 6px; }
 
@@ -563,6 +562,13 @@ legend { padding: 0; margin-bottom: 8px; }
 .k-hard { border-top: 3px solid #141414; box-shadow: 0 0 0 1.5px #f4f1e6; }
 .k-lift { border-top: 2px solid #e8590c; }
 .k-old { border-top: 2px dashed #e8590c; }
+/* the tramway: a cableway's dash and dot, in the map's own ink in both themes */
+.paths .tram .case { stroke: #f4f3ec; stroke-width: 5; }
+.paths .tram .line { stroke: #2b2a33; stroke-width: 2; stroke-dasharray: 9 4 1.5 4; }
+.marker.tram { pointer-events: none; cursor: default; font-weight: 500; }
+.marker.tram::after { display: none; }
+.tram-key { margin: 8px 0 0; font-size: 12.5px; color: var(--ink-2); }
+.k-tram { display: inline-block; width: 26px; margin-right: 7px; vertical-align: 3px; border-top: 2px dashed #2b2a33; box-shadow: 0 0 0 1.5px #f4f3ec; }
 .ski-key { display: grid; grid-template-columns: 1fr 1fr; gap: 3px 10px; margin: 8px 0 0; font-size: 13px; }
 .ski-key span { display: flex; align-items: center; gap: 7px; }
 .ski-key i { flex: none; width: 22px; }
