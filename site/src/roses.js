@@ -43,12 +43,6 @@ function windiestCell(winter, d) {
   return best;
 }
 
-const FT_DEFS = `<defs>
-  <pattern id="ft-cycle" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width="1.3" height="5" fill="var(--ink)"/></pattern>
-  <pattern id="ft-corn" width="7" height="7" patternUnits="userSpaceOnUse"><circle cx="3.5" cy="3.5" r="2.2" fill="none" stroke="var(--ink)" stroke-width="0.9"/></pattern>
-  <pattern id="ft-ice" width="4.5" height="4.5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="1" height="4.5" fill="var(--ink)"/><rect width="4.5" height="1" fill="var(--ink)"/></pattern>
-</defs>`;
-
 export function ftState(winter, d, b, a) {
   if (winter.value("swe", d, b, a) <= 20) return "bare";
   if (winter.value("corn", d, b, a) >= 0.5) return "corn";
@@ -118,7 +112,7 @@ export class Roses {
   }
 
   buildFreeze(box) {
-    box.innerHTML = `<svg viewBox="-62 -62 124 124" role="img" aria-label="Freeze-thaw state by aspect and elevation">${FT_DEFS}</svg>`;
+    box.innerHTML = `<svg viewBox="-62 -62 124 124" role="img" aria-label="Freeze-thaw state by aspect and elevation"></svg>`;
     const svg = box.querySelector("svg");
     this.ft = [];
     for (let ring = 0; ring < 5; ring++) {
@@ -148,7 +142,7 @@ export class Roses {
     for (const { path, a, band } of this.ft) {
       const st = ftState(winter, d, band, a);
       const above = summitM != null && edges[band] > summitM;
-      path.style.fill = above || st === "bare" ? "none" : st === "snow" ? "var(--paper-2)" : `url(#ft-${st})`;
+      path.style.fill = above || st === "bare" ? "none" : st === "snow" ? "var(--paper-2)" : `var(--ft-${st})`;
       path.style.stroke = "var(--rule)";
       path.style.strokeWidth = 0.6;
       path.style.opacity = above ? 0.3 : 1;

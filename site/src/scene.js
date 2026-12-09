@@ -5,7 +5,10 @@ import { vertex, fragment, skirtVertex, skirtFragment, sunHoursVertex, sunHoursF
 
 const SUN_AZ = THREE.MathUtils.degToRad(315);
 const SUN_ALT = THREE.MathUtils.degToRad(40);
-export const PROBLEM_COLORS = ["#2b4ea2", "#009a8f", "#7f6a12", "#a3348e"];
+// the same colours as --p-storm, --p-wind, --p-wet, --p-persistent and --ft-corn, --ft-cycle,
+// --ft-ice in style.css
+export const PROBLEM_COLORS = ["#6a3fb5", "#13a89e", "#7f6a12", "#b0287f"];
+const FREEZE_COLORS = ["#c9a032", "#22a9cf", "#205fa0"];
 
 function gridTexture() {
   const t = new THREE.DataTexture(new Float32Array(8 * 5 * 4), 8, 5, THREE.RGBAFormat, THREE.FloatType);
@@ -58,12 +61,11 @@ export class Scene {
       uSun: { value: sun },
       uPaper: { value: new THREE.Color("#eef0ea") },
       uFogFar: { value: 100000 },
-      uHatch: { value: 7 },
       uPixelRatio: { value: this.renderer.getPixelRatio() },
       uHighlight: { value: new THREE.Vector2(-1, -1) },
       uElevated: { value: 0.45 },
       uProblemColor: { value: PROBLEM_COLORS.map((c) => new THREE.Color(c)) },
-      uInk: { value: new THREE.Color("#2b2a33") },
+      uFreezeColor: { value: FREEZE_COLORS.map((c) => new THREE.Color(c)) },
       uClock: { value: false },
       uDaylight: { value: 1 },
       uTile: { value: false },

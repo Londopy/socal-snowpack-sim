@@ -55,7 +55,7 @@ function buildSteps({ winters, model }) {
   return [
     {
       title: "Three ranges, one made-up winter",
-      text: `This is the typical simulated winter on ${dayDate(lastDay).label}, the last day of its biggest storm. The same weather falls on every range; only aspect and elevation change what the snow does. Hatching marks the main avalanche problem on slopes of 30° and up.`,
+      text: `This is the typical simulated winter on ${dayDate(lastDay).label}, the last day of its biggest storm. The same weather falls on every range; only aspect and elevation change what the snow does. A colour wash marks the main avalanche problem on slopes of 30° and up; point at a slope to see its name.`,
       winter: "typical",
       day: lastDay,
       over: "all",
@@ -86,7 +86,7 @@ function buildSteps({ winters, model }) {
     },
     {
       title: "Freeze-thaw and ice between storms",
-      text: `${dayDate(ice).label}: sunny slopes thaw by day and refreeze at night. With no new snow on top, that crust is hard ice, the slide-for-life surface behind many winter deaths on Baldy. Diagonal ink marks slopes that cycled today, rings mark corn, cross-hatching marks ice that stayed hard all day. Try the day clock in the corner of the map.`,
+      text: `${dayDate(ice).label}: sunny slopes thaw by day and refreeze at night. With no new snow on top, that crust is hard ice, the slide-for-life surface behind many winter deaths on Baldy. Light blue marks slopes that thawed and refroze today, gold marks corn, darker blue marks ice that stayed hard all day. Try the day clock in the corner of the map.`,
       peak: "baldy",
       winter: "typical",
       day: ice,

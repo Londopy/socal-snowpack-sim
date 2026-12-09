@@ -95,8 +95,9 @@ and runs courses.</p>
   <li><b>Simulated snow and problems:</b> three winters from the repo's model (dry, typical and big: the 10th, 50th and 90th
   percentile of snowfall at 8,500-9,500 ft among its 400 simulated winters). The model works on 8 aspects and 5 elevation
   bands on a 38&deg; slope; the map blends those cells across the real slopes. Problems are only drawn on 30-50&deg;
-  ground, where slab avalanches start. Thin hatching is below the model's elevated line (0.45), full hatching at or above
-  it. Those cut-offs are the author's.</li>
+  ground, where slab avalanches start, as a wash in each problem's colour: light below the model's elevated line (0.45),
+  twice as strong at or above it. Those cut-offs are the author's. Pointing at a slope gives its angle, aspect and the
+  problem the map shows there, with its index.</li>
 </ul>
 
 <h3>Limits</h3>

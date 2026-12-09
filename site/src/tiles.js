@@ -425,8 +425,8 @@ export class Tiles {
     this.overlays[name] = src;
   }
 
-  // ground height from the finest tile drawn here, null where the sheet mesh shows
-  heightAt(x, z) {
+  // the finest tile drawn at a point, and where the point falls in tile units
+  finest(x, z) {
     const mx = x / this.k + this.cx;
     const my = this.cy - z / this.k;
     for (let zoom = MAX_Z + 1; zoom >= this.minZ; zoom--) {
@@ -434,16 +434,29 @@ export class Tiles {
       const fx = (mx + WORLD / 2) * n;
       const fy = (WORLD / 2 - my) * n;
       const t = this.tiles.get(`${zoom}/${Math.floor(fx)}/${Math.floor(fy)}`);
-      if (!t?.mesh?.visible) continue;
-      const u = Math.min((fx - t.x) * (N - 1), N - 1.001);
-      const v = Math.min((fy - t.y) * (N - 1), N - 1.001);
-      const i = Math.floor(u);
-      const j = Math.floor(v);
-      const a = t.H[j * N + i] * (1 - (u - i)) + t.H[j * N + i + 1] * (u - i);
-      const b = t.H[(j + 1) * N + i] * (1 - (u - i)) + t.H[(j + 1) * N + i + 1] * (u - i);
-      return a * (1 - (v - j)) + b * (v - j);
+      if (t?.mesh?.visible) return { t, fx, fy, zoom };
     }
     return null;
+  }
+
+  // metres between the height samples of the tile drawn at a point, null where the sheet mesh shows
+  cellAt(x, z) {
+    const f = this.finest(x, z);
+    return f && ((WORLD / 2 ** f.zoom) * this.k) / (N - 1);
+  }
+
+  // ground height from the finest tile drawn here, null where the sheet mesh shows
+  heightAt(x, z) {
+    const f = this.finest(x, z);
+    if (!f) return null;
+    const { t, fx, fy } = f;
+    const u = Math.min((fx - t.x) * (N - 1), N - 1.001);
+    const v = Math.min((fy - t.y) * (N - 1), N - 1.001);
+    const i = Math.floor(u);
+    const j = Math.floor(v);
+    const a = t.H[j * N + i] * (1 - (u - i)) + t.H[j * N + i + 1] * (u - i);
+    const b = t.H[(j + 1) * N + i] * (1 - (u - i)) + t.H[(j + 1) * N + i + 1] * (u - i);
+    return a * (1 - (v - j)) + b * (v - j);
   }
 
   release(t) {

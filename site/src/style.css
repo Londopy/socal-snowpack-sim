@@ -8,10 +8,13 @@
   --rule: rgb(43 42 51 / 0.28);
   --red: #b23c25;
   --red-soft: rgb(194 70 46 / 0.12);
-  --p-storm: #2b4ea2;
-  --p-wind: #009a8f;
+  --p-storm: #6a3fb5;
+  --p-wind: #13a89e;
   --p-wet: #7f6a12;
-  --p-persistent: #a3348e;
+  --p-persistent: #b0287f;
+  --ft-corn: #c9a032;
+  --ft-cycle: #22a9cf;
+  --ft-ice: #205fa0;
   --cond: "Barlow Condensed", "Arial Narrow", sans-serif;
   --body: "Barlow", system-ui, sans-serif;
   color-scheme: light;
@@ -28,10 +31,8 @@
     --rule: rgb(230 227 216 / 0.25);
     --red: #e2705a;
     --red-soft: rgb(226 112 90 / 0.16);
-    --p-storm: #7290e0;
-    --p-wind: #1f9e92;
-    --p-wet: #a89040;
-    --p-persistent: #c264b0;
+    --p-storm: #9779cb;
+    --p-wind: #2bb1a8;
     color-scheme: dark;
   }
 }
@@ -597,9 +598,9 @@ figure.rose { margin: 0; min-width: 0; }
 .ft-row svg { width: 100%; height: auto; display: block; overflow: visible; }
 .ft-key { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
 .ft-key i, .strip-key i.k-ft { display: inline-block; width: 14px; height: 14px; margin-right: 7px; vertical-align: -2px; border: 1px solid var(--ink); }
-.k-cycle { background: repeating-linear-gradient(-45deg, var(--ink) 0 1.2px, transparent 1.2px 5px); }
-.k-corn { background: radial-gradient(circle, transparent 2px, var(--ink) 2.2px 3px, transparent 3.2px) 0 0 / 7px 7px; }
-.k-ice { background: repeating-linear-gradient(45deg, var(--ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, var(--ink) 0 1px, transparent 1px 4px); }
+.k-cycle { background: var(--ft-cycle); }
+.k-corn { background: var(--ft-corn); }
+.k-ice { background: var(--ft-ice); }
 .strip-key i.k-ft { background: linear-gradient(90deg, transparent, var(--ink)); height: 10px; width: 18px; }
 .facts { margin-top: 18px; }
 .facts h2 { margin-bottom: 6px; }
