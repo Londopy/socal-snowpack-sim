@@ -510,7 +510,7 @@ async function setLines() {
   writeHash();
   syncControls();
   const place = current;
-  // the notice's buttons work before the first sheet has loaded, when there is nothing to drape
+  // the switches work before the first sheet has loaded, when there is nothing to drape
   if (!place) return;
   const wanted = { lines: state.roads || state.trails || routesOn(), ski: state.ski, closure: closureOn() };
   for (const [name, o] of Object.entries(OVERLAYS)) {

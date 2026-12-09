@@ -33,8 +33,8 @@ what appears on its GitHub release page.
 - Peak views sharpen to about 8 m as you zoom in.
 - On the Mt. Baldy sheet, optional routes that stayed outside the December 2026 area closure, with the approximate
   outline of the closed area while the order lasted. They are traced, not GPS tracks, and marked as not for navigation.
-- A notice of the Mt. Baldy area closure (Forest Order 05-01-26-15) that takes itself down when the order ends.
-  While it is up, its Show on map button hatches the approximate closed area on any map.
+- A notice about the Mt. Baldy area closure (Forest Order 05-01-26-15). The Forest Service ended the order on
+  December 7, 2026, so the notice is yellow and says the area is open again and can close again.
 - A preview image and description when the site's link is shared.
 - The latitude, longitude and elevation under the mouse, shown on the map.
 - Page views are counted with GoatCounter, which sets no cookies. About says what is sent.
@@ -50,8 +50,6 @@ what appears on its GitHub release page.
   from OpenStreetMap, each with a small symbol.
 - A Named peaks switch: the summits the USGS has a name for, with their heights, not only the 34 modelled.
   West Baldy, which the USGS does not name, is added to them.
-- A Closed area switch in the legend turns the Mt. Baldy closure hatching on and off on any map, with or
-  without the routes.
 - A search box that finds a peak, named summit, trailhead, campsite or the like by name and goes to it.
 - The map can be moved, turned, tilted and zoomed from the keyboard once it has the focus.
 - With Trails on, pointing at a trail shows its name.
@@ -67,8 +65,6 @@ what appears on its GitHub release page.
 
 ### Changed
 
-- The Mt. Baldy notice is now a yellow reminder that the area is open and can close again: the Forest Service
-  ended Forest Order 05-01-26-15 on December 7, 2026. The Closed area switch and the hatching no longer show.
 - The lidar hillshade layer works on the three-ranges map, shaded from the terrain where there is no lidar image.
   It used to be greyed out until a peak was open.
 - On the three-ranges map a drag now moves the map and a right-drag turns it. Peak views still orbit.
