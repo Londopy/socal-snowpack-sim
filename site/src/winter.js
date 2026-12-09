@@ -5,6 +5,10 @@ export const PROBLEMS = {
   persistent: "Persistent slab",
 };
 
+// the terrain shader's elevation bands: the first starts at 2,000 m and each is 300 m
+export const BAND0_M = 2000;
+const BAND_M = 300;
+
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // season runs 15 Nov to 30 Apr; a non-leap year keeps it at the model's 167 days
@@ -37,6 +41,19 @@ export class Winter {
   value(field, d, b, a) {
     const v = this.raw.grid[field][(d * this.nb + b) * this.na + a];
     return field === "swe" ? v : v / this.scale;
+  }
+
+  // A field for an aspect in degrees and a height in metres, blended between the nearest
+  // aspects and bands the way the terrain shader blends them
+  at(field, d, aspect, h) {
+    const a = aspect / 45;
+    const b = Math.min(Math.max((h - BAND0_M) / BAND_M - 0.5, 0), this.nb - 1);
+    const a0 = Math.floor(a);
+    const b0 = Math.floor(b);
+    const b1 = Math.min(b0 + 1, this.nb - 1);
+    const cell = (bb, aa) => this.value(field, d, bb, aa % this.na);
+    const row = (bb) => cell(bb, a0) + (cell(bb, a0 + 1) - cell(bb, a0)) * (a - a0);
+    return row(b0) + (row(b1) - row(b0)) * (b - b0);
   }
 
   // per-day textures for the shader: rows are bands, columns aspects

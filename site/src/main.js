@@ -10,7 +10,7 @@ import { loadHeights, loadImage, heightAt } from "./terrain.js";
 import { stitch } from "./imagery.js";
 import { Tiles } from "./tiles.js";
 import { Lines, MAP_LINES, SKI_LINES, CLOSURE_LINES } from "./lines.js";
-import { Winter, PROBLEMS, dayDate } from "./winter.js";
+import { Winter, PROBLEMS, dayDate, BAND0_M } from "./winter.js";
 import { Roses } from "./roses.js";
 import { Strip, weatherLine } from "./strip.js";
 import { renderFindings } from "./findings.js";
@@ -44,17 +44,11 @@ const LAYERS = [
   { key: "sun", name: "Hours of sun", hint: "Hours of direct sun on the date in view if the sky were clear, with the terrain's own shadows", sw: "linear-gradient(90deg, #23305e, #2c6f8e, #2fa187, #8fca5a, #f6e663)" },
 ];
 
-const HATCH = {
-  storm: "repeating-linear-gradient(45deg, var(--p-storm) 0 2px, transparent 2px 6px)",
-  wind: "repeating-linear-gradient(-45deg, var(--p-wind) 0 2px, transparent 2px 6px)",
-  wet: "radial-gradient(circle, var(--p-wet) 1.6px, transparent 2px) 0 0 / 6px 6px",
-  persistent: "repeating-linear-gradient(0deg, var(--p-persistent) 0 2px, transparent 2px 6px)",
-};
 const OVERPRINTS = [
   { key: "off", name: "None" },
   { key: "all", name: "Main problem", sw: "conic-gradient(var(--p-storm) 0 25%, var(--p-wind) 0 50%, var(--p-wet) 0 75%, var(--p-persistent) 0)" },
-  ...Object.entries(PROBLEMS).map(([key, name]) => ({ key, name, sw: HATCH[key] })),
-  { key: "freeze", name: "Freeze-thaw", sw: "repeating-linear-gradient(45deg, var(--ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, var(--ink) 0 1px, transparent 1px 4px)" },
+  ...Object.entries(PROBLEMS).map(([key, name]) => ({ key, name, sw: `var(--p-${key})` })),
+  { key: "freeze", name: "Freeze-thaw", sw: "linear-gradient(90deg, var(--ft-cycle) 0 34%, var(--ft-corn) 0 67%, var(--ft-ice) 0)" },
 ];
 
 const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, ski: false, summits: false, places: false, incidents: false, backcountry: false, closure: false, cam: null, winter: "typical", day: null };
@@ -1387,7 +1381,33 @@ function showCoords(e) {
   const temp = (hour) => Math.round(tempAt(w, state.day, hour, hit.h, meta));
   // with the clock off, the day's low and high: the model's curve bottoms at 3:00 and peaks at 15:00
   const air = clock.on ? `${temp(clock.hour)} °C at ${clockLabel(clock.hour)}` : `${temp(3)} to ${temp(15)} °C`;
-  $("coords").textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)} · ${Math.round(hit.h * FT).toLocaleString()} ft · ${air} simulated`;
+  const under = overprintUnder(hit);
+  $("coords").textContent = `${lat.toFixed(4)}, ${lon.toFixed(4)} · ${Math.round(hit.h * FT).toLocaleString()} ft${under ? ` · ${under}` : ""} · ${air} simulated`;
+}
+
+// What the overprint shows under the mouse, read the way the terrain shader reads it: the
+// day's value for the slope's aspect and height, problems only on 30-50 degree ground
+function overprintUnder(hit) {
+  if (state.over === "off" || hit.h < BAND0_M) return null;
+  const e = 15;
+  const dx = (groundAt(hit.x + e, hit.z) - groundAt(hit.x - e, hit.z)) / (2 * e);
+  const dz = (groundAt(hit.x, hit.z + e) - groundAt(hit.x, hit.z - e)) / (2 * e);
+  const slope = THREE.MathUtils.radToDeg(Math.atan(Math.hypot(dx, dz)));
+  const aspect = (THREE.MathUtils.radToDeg(Math.atan2(-dx, dz)) + 360) % 360;
+  const w = winters[state.winter];
+  const at = (field) => w.at(field, state.day, aspect, hit.h);
+  const where = `${Math.round(slope)}° ${meta.aspects[Math.round(aspect / 45) % 8]}`;
+  if (state.over === "freeze") {
+    if (at("swe") < 28) return null;
+    if (at("corn") >= 0.5) return `${where}, corn`;
+    if (at("ft") >= 0.5) return `${where}, thawed and refroze`;
+    return at("ice") >= 0.8 ? `${where}, ice all day` : null;
+  }
+  if (slope < 30 || slope >= 50) return null;
+  const keys = state.over === "all" ? Object.keys(PROBLEMS) : [state.over];
+  const [key, v] = keys.map((k) => [k, at(k)]).reduce((best, c) => (c[1] > best[1] ? c : best));
+  if (v < 0.22) return null;
+  return `${where}, ${PROBLEMS[key].toLowerCase()} ${v.toFixed(2)}${v >= meta.elevated ? " (elevated)" : ""}`;
 }
 
 // summit markers sit on whatever ground is drawn, which rises a little as sharper tiles load
@@ -1473,7 +1493,6 @@ async function showPlace(place, cam) {
   setLines();
   scene.setLidar(null);
   scene.setTexture(null);
-  scene.uniforms.uHatch.value = 8;
   // through fly, so a camera move still running from the last place cannot carry on here
   if (cam) scene.fly(cam.pos, cam.target, 0);
 }
@@ -1772,7 +1791,7 @@ async function goBowl() {
   if (current?.kind !== "detail") overBeforeBowl = state.over;
   state.peak = "baldy";
   state.view = "bowl";
-  // the problem hatching would cover the whole steep bowl and hide the slide
+  // the problem wash would cover the whole steep bowl and hide the slide
   setOverprint("off");
   const place = bowlPlace(bowlDem);
   const cam = bowlCamera(place);

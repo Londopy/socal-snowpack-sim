@@ -42,13 +42,12 @@ uniform sampler2D uGridB;   // persistent, ice, freeze-thaw, corn
 uniform vec3 uSun;
 uniform vec3 uPaper;
 uniform float uFogFar;
-uniform float uHatch;
 uniform float uPixelRatio;
 uniform vec2 uHighlight;    // aspect index, band index; -1 for none
 uniform float uElevated;
 uniform float uExag;
 uniform vec3 uProblemColor[4];
-uniform vec3 uInk;
+uniform vec3 uFreezeColor[3]; // corn, thawed and refrozen, ice all day
 uniform bool uClock;
 uniform float uDaylight;
 uniform bool uTile;         // a detail tile drawn over the sheet
@@ -131,16 +130,6 @@ float lines(vec2 p, vec2 dir, float spacing, float width) {
   return 1.0 - smoothstep(width * 0.5 - 0.6, width * 0.5 + 0.6, d);
 }
 
-float dots(vec2 p, float spacing, float r) {
-  vec2 q = mod(p, spacing) - spacing * 0.5;
-  return 1.0 - smoothstep(r - 0.7, r + 0.7, length(q));
-}
-
-float rings(vec2 p, float spacing, float r) {
-  float d = abs(length(mod(p, spacing) - spacing * 0.5) - r);
-  return 1.0 - smoothstep(0.45, 1.15, d);
-}
-
 // How much of a pixel a line covers, given a channel that is 1 on the line and falls off as
 // the square root of the distance over REACH texels. reach is half the line's width in
 // screen pixels, so the line keeps its width however the canvas is stretched
@@ -156,20 +145,6 @@ float stroke(float v, float reach, float texelsPerPixel) {
 float texelsPerPixel(vec2 uv, ivec2 size) {
   vec2 t = uv * vec2(size);
   return max(min(length(dFdx(t)), length(dFdy(t))), 0.001);
-}
-
-float pattern(int k, float v) {
-  vec2 p = gl_FragCoord.xy / uPixelRatio;
-  float w = mix(0.9, 2.6, clamp((v - 0.2) / 0.9, 0.0, 1.0));
-  float s = uHatch;
-  if (k == 0) return lines(p, normalize(vec2(1.0, 1.0)), s, w);
-  if (k == 1) return lines(p, normalize(vec2(1.0, -1.0)), s, w);
-  if (k == 2) return dots(p, s * 0.8, w * 0.75 + 0.6);
-  if (k == 3) return lines(p, vec2(0.0, 1.0), s * 0.9, w);
-  if (k == 4) return max(lines(p, normalize(vec2(1.0, 1.0)), s * 0.8, 1.3), lines(p, normalize(vec2(1.0, -1.0)), s * 0.8, 1.3));
-  if (k == 5) return rings(p, s * 1.3, s * 0.38);
-  if (k == 6) return lines(p, normalize(vec2(1.0, 1.0)), s, 1.4);
-  return dots(p, s * 1.2, 1.3);
 }
 
 // How much direct sun reaches a point: march toward the sun over the sheet's height grid.
@@ -279,7 +254,8 @@ void main() {
     float cycled = smoothstep(0.35, 0.65, B.z);
     float corn = smoothstep(0.35, 0.65, B.w);
     float iceAllDay = smoothstep(0.7, 0.9, B.y) * (1.0 - cycled);
-    float m;
+    // washes shaded with the ground under them, so the slope still reads through
+    float light = 0.55 + 0.55 * lit;
     if (uClock) {
       // illustration only: the model knows a slope thawed and refroze that day, not when, so
       // slopes it flags soften while the real sun is on them and are frozen the rest of the day
@@ -287,11 +263,12 @@ void main() {
       float soft = thawed * smoothstep(0.25, 0.5, dot(n, uSun) * sun) * smoothstep(0.3, 0.7, uDaylight);
       float frozen = max(thawed * (1.0 - soft), iceAllDay);
       col = mix(col, srgb(vec3(0.93, 0.86, 0.72)) * (0.55 + 0.5 * lit), soft * cover * 0.6);
-      m = max(pattern(4, 1.0) * frozen, pattern(7, 1.0) * soft * 0.8);
+      col = mix(col, uFreezeColor[2] * light, frozen * cover * 0.5);
     } else {
-      m = max(max(pattern(5, 1.0) * corn, pattern(6, 1.0) * cycled * (1.0 - corn)), pattern(4, 1.0) * iceAllDay);
+      col = mix(col, uFreezeColor[0] * light, corn * cover * 0.45);
+      col = mix(col, uFreezeColor[1] * light, cycled * (1.0 - corn) * cover * 0.5);
+      col = mix(col, uFreezeColor[2] * light, iceAllDay * cover * 0.55);
     }
-    col = mix(col, uInk, m * cover * 0.78);
   }
 
   if (uOverprint > 0 && uOverprint < 6) {
@@ -309,8 +286,8 @@ void main() {
     if (show > 0.0) {
       vec3 pc = vec3(0.0);
       for (int i = 0; i < 4; i++) if (i == k) pc = uProblemColor[i];
-      float m = pattern(k, v) * show * (v >= uElevated ? 0.82 : 0.4);
-      col = mix(col, pc, m);
+      // a wash in the problem's colour, shaded with the ground, twice as strong once elevated
+      col = mix(col, pc * (0.55 + 0.55 * lit), show * (v >= uElevated ? 0.6 : 0.3));
     }
   }
 
