@@ -22,8 +22,8 @@
       "peak": "Mt. Baldy",
       "seed": [34.29172, -117.64624],
       "bottom_ft": 9000,
-      "what": "The face north of the summit, which the accounts find icy more often than not. Only its upper part is drawn: they ski a few hundred feet and climb back out, and none says where a full descent ends.",
-      "placed": "Started just north of the summit and stopped about 1,000 ft down.",
+      "what": "The face north of the summit, which the accounts find icy more often than not. Most ski only its upper part and climb back out, and none says where a full descent ends.",
+      "placed": "Started just north of the summit and stopped at 9,000 ft. That height was picked for this map, since no account gives one.",
       "sources": [
         { "name": "SierraDescents, Mt. Baldy North Face", "url": "https://sierradescents.com/2008/03/mt-baldy-north-face.html" },
         { "name": "SierraDescents, North Face and Dare Chute", "url": "https://www.sierradescents.com/2009/03/baldy-north-and-dare.html" }
@@ -34,8 +34,8 @@
       "peak": "Throop Peak",
       "seed": [34.3532, -117.79923],
       "bottom_ft": 7650,
-      "what": "From the summit down the north gully to Highway 2, about 1,500 ft. Several chutes on this face funnel to the same point on the road.",
-      "placed": "Started just north of the summit and stopped 1,500 ft below it.",
+      "what": "From the summit down the north gully toward Highway 2. Several chutes on this face funnel to the same point on the road.",
+      "placed": "Started just north of the summit. The computed line stops a little above the road, where the gully floor levels out.",
       "sources": [
         { "name": "SierraDescents, Throop Peak North Gully", "url": "https://sierradescents.com/2024/05/throop-peak-north-gully.html" },
         { "name": "SierraDescents, San Gorgonio Mountain (comments)", "url": "https://www.sierradescents.com/2010/05/san-gorgonio-mountain.html" }
@@ -67,7 +67,7 @@
       "name": "The Big Draw",
       "peak": "San Gorgonio Mountain",
       "top": [34.10138, -116.83874],
-      "what": "The bowl under the saddle between San Gorgonio and Jepson Peak, which is the name that saddle is better known by.",
+      "what": "The north-facing bowl under the saddle between San Gorgonio and Jepson Peak, by which name the saddle is also known. The route page lists it for skiing as well as snow climbing, and the bowl was named by ski tourers in the 1950s.",
       "placed": "Started under the lowest point of the ridge between the two summits and ended where the ground levels out.",
       "sources": [
         { "name": "SummitPost, Gorgonio/Jepson Saddle", "url": "https://summitpost.org/gorgonio-jepson-saddle/416012" }
@@ -89,7 +89,7 @@
       "peak": "Charlton Peak",
       "seed": [34.11746, -116.85368],
       "bottom_ft": 9450,
-      "what": "On Charlton Peak's north side, from about 10,700 ft just short of the summit down half a mile to about 9,450 ft above Dollar Lake. It averages about 35 degrees, with about 41 near 9,990 ft.",
+      "what": "On Charlton Peak's north side, from just short of the summit down about half a mile to around 9,450 ft above Dollar Lake. The accounts give it about 35 degrees on average and about 41 at its steepest, more than this map's terrain shows.",
       "placed": "Started just north of the summit and stopped at 9,450 ft.",
       "sources": [
         { "name": "SummitPost, Dollar Couloir", "url": "https://summitpost.org/dollar-couloir/509108" }

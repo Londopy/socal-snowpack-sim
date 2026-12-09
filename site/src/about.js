@@ -84,8 +84,9 @@ and runs courses.</p>
   <li><b>Backcountry ski runs:</b> nine runs that trip reports and route pages name, from Baldy Bowl to Snow Creek.
   Nobody publishes these as map data, so each line is computed: it starts at the top of the slope the accounts
   describe and follows the fall line down this map's terrain until the ground levels out or it reaches the height the
-  run is said to end at. It is not a track and not a route, real descents wander off the fall line, and where several
-  chutes share a face one line stands for all of them. Each run's card gives its sources and says how it was placed.
+  run is said to end at, or, where no account says, a height picked for the map. It is not a track and not a route, real descents wander off the fall line, and where several
+  chutes share a face one line stands for all of them. Each run's card gives its sources and says how it was placed. The names
+  show on the peak maps; on the three-ranges map only the lines are drawn.
   A line on the map says nothing about whether a slope has snow, is in condition or is safe.</li>
   <li><b>Trails and roads:</b> the USGS National Map's transportation data: highways, connecting roads, Forest Service
   roads, 4WD roads and trails. City streets are left out. A line here does not mean a road or trail is open, maintained

@@ -98,10 +98,11 @@ def figures(line, heights, cell):
     """Length, drop and the steepest hundred metres of a line whose points are a cell apart."""
     span = min(max(1, round(100.0 / cell)), len(heights) - 1)
     steepest = max((heights[i] - heights[i + span]) / (span * cell) for i in range(len(heights) - span)) if span else 0.0
+    top, bottom = round(heights[0] * FT), round(heights[-1] * FT)
     return {
-        "top_ft": round(heights[0] * FT),
-        "bottom_ft": round(heights[-1] * FT),
-        "drop_ft": round((heights[0] - heights[-1]) * FT),
+        "top_ft": top,
+        "bottom_ft": bottom,
+        "drop_ft": top - bottom,
         "length_m": round((len(line) - 1) * cell),
         "steepest_deg": round(math.degrees(math.atan(steepest))),
     }

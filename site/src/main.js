@@ -439,7 +439,7 @@ function showRun(i) {
     row("Length", `${(run.length_m / 1000).toFixed(2)} km`) +
     row("Steepest 100 m", `${run.steepest_deg}°`);
   $("run-what").textContent = run.what;
-  $("run-placed").textContent = `${run.placed} The line is the fall line computed on this map's terrain, not a track.`;
+  $("run-placed").textContent = `${run.placed} The line is the fall line computed on this map's terrain, not a track. It says nothing about snow, conditions or safety.`;
   const links = run.sources.flatMap((s, k) => {
     const a = document.createElement("a");
     a.href = s.url;
@@ -966,9 +966,12 @@ function placeMarkers() {
       markers.set(`incident:${i}`, { el: b, at });
     });
   }
-  if (state.backcountry) {
+  // on the three-ranges map a run's name would sit on its peak's and take its clicks
+  if (state.backcountry && current.kind !== "region") {
     EXTRAS.backcountry.rows.forEach((run, i) => {
-      const at = current.pos(...run.line[0]);
+      // halfway down the part of the line on this sheet, clear of the summit marker at its top
+      const on = run.line.map((p) => current.pos(...p)).filter(Boolean);
+      const at = on[Math.floor(on.length / 2)];
       if (!at) return;
       const b = document.createElement("button");
       b.type = "button";

@@ -61,7 +61,9 @@ def test_figures_for_a_line_come_from_its_own_points():
     heights = [3000.0 - 6.0 * i for i in range(11)] + [2940.0 - 4.0 * i for i in range(1, 11)]
     f = eb.figures(line, heights, CELL)
     assert f["length_m"] == 200
-    assert f["drop_ft"] == round(100 * 3.28084)
+    # the drop is the card's top less its bottom, so it can be a foot off the unrounded one
+    assert f["drop_ft"] == f["top_ft"] - f["bottom_ft"]
+    assert abs(f["drop_ft"] - 100 * 3.28084) <= 1
     assert f["steepest_deg"] == round(math.degrees(math.atan(0.6)))
 
 
@@ -91,3 +93,52 @@ def test_a_line_begun_on_a_rounded_top_gets_going_before_it_can_stop_for_flat_gr
     dome = np.where(r < 60, 3000.0 - (r * CELL) ** 2 / 1200.0, 3000.0 - 300.0 - 0.2 * (r - 60))
     line = eb.fall_line(dome, CELL, (2.0, 30.0), longest=5000.0)
     assert 58 <= line[-1][0] <= 64
+
+
+def ground(fn):
+    """The grid trace() samples, 10 km on a side, with fn(row, col) for its height."""
+    n = int(2 * eb.HALF_M / eb.CELL_M) + 1
+    rows, cols = np.mgrid[0:n, 0:n].astype(float)
+    return lambda x0, y0, x1, y1, z, w, h: fn(rows, cols)
+
+
+def ground_metres(a, b):
+    lat = math.radians((a[0] + b[0]) / 2)
+    return math.hypot((b[0] - a[0]) * 111195.0, (b[1] - a[1]) * 111195.0 * math.cos(lat))
+
+
+def run_from(**where):
+    return {"name": "x", "peak": "x", "what": "", "placed": "", "sources": [], **where}
+
+
+def test_a_traced_line_runs_north_down_ground_that_falls_north(monkeypatch):
+    # rows run south, so ground that rises with the row falls to the north
+    monkeypatch.setattr(eb, "sample_grid", ground(lambda r, c: 2000.0 + 5.0 * r))
+    line, facts = eb.trace(run_from(top=[34.0, -117.0]))
+    assert line[-1][0] > line[0][0] + 0.001
+    assert abs(line[-1][1] - line[0][1]) < 1e-5
+    assert abs(ground_metres(line[0], line[-1]) - facts["length_m"]) < 0.03 * facts["length_m"]
+
+
+def test_a_traced_line_runs_east_down_ground_that_falls_east(monkeypatch):
+    monkeypatch.setattr(eb, "sample_grid", ground(lambda r, c: 3000.0 - 5.0 * c))
+    line, facts = eb.trace(run_from(top=[34.0, -117.0]))
+    assert line[-1][1] > line[0][1] + 0.001
+    assert abs(line[-1][0] - line[0][0]) < 1e-5
+    assert abs(ground_metres(line[0], line[-1]) - facts["length_m"]) < 0.03 * facts["length_m"]
+
+
+def test_a_line_from_a_given_top_starts_there_and_stops_at_its_bottom(monkeypatch):
+    monkeypatch.setattr(eb, "sample_grid", ground(lambda r, c: 2000.0 + 5.0 * r))
+    line, facts = eb.trace(run_from(top=[34.0, -117.0], bottom_ft=8000))
+    assert line[0] == [34.0, -117.0]
+    assert abs(facts["bottom_ft"] - 8000) < 40
+    assert facts["drop_ft"] == facts["top_ft"] - facts["bottom_ft"]
+
+
+def test_a_seed_is_climbed_to_the_ridge_before_the_line_comes_down(monkeypatch):
+    # a ridge 1 km north of the seed: the line starts on it and falls back south
+    monkeypatch.setattr(eb, "sample_grid", ground(lambda r, c: 3000.0 - 5.0 * np.abs(r - 400.0)))
+    line, _ = eb.trace(run_from(seed=[34.0, -117.0]))
+    assert line[0][0] > 34.005
+    assert line[-1][0] < line[0][0]
