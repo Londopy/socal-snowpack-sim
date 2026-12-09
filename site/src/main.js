@@ -1389,7 +1389,8 @@ function showCoords(e) {
 // day's value for the slope's aspect and height, problems only on 30-50 degree ground
 function overprintUnder(hit) {
   if (state.over === "off" || hit.h < BAND0_M) return null;
-  const e = 15;
+  // one cell of whichever mesh is drawn here, so the slope is the one the shader shades
+  const e = tiles?.cellAt(hit.x, hit.z) ?? current.width / (current.dem.width - 1);
   const dx = (groundAt(hit.x + e, hit.z) - groundAt(hit.x - e, hit.z)) / (2 * e);
   const dz = (groundAt(hit.x, hit.z + e) - groundAt(hit.x, hit.z - e)) / (2 * e);
   const slope = THREE.MathUtils.radToDeg(Math.atan(Math.hypot(dx, dz)));
@@ -1398,16 +1399,22 @@ function overprintUnder(hit) {
   const at = (field) => w.at(field, state.day, aspect, hit.h);
   const where = `${Math.round(slope)}° ${meta.aspects[Math.round(aspect / 45) % 8]}`;
   if (state.over === "freeze") {
-    if (at("swe") < 28) return null;
-    if (at("corn") >= 0.5) return `${where}, corn`;
-    if (at("ft") >= 0.5) return `${where}, thawed and refroze`;
-    return at("ice") >= 0.8 ? `${where}, ice all day` : null;
+    if (at("swe") < 28 || slope >= 57) return null;
+    const thawed = at("corn") >= 0.5 ? "corn" : at("ft") >= 0.5 ? "thawed and refroze" : null;
+    if (!thawed) return at("ice") >= 0.8 ? `${where}, ice all day` : null;
+    if (!clock.on) return `${where}, ${thawed}`;
+    // as the shader has it, less the shadows other ground casts: soft while the sun is on it
+    const sun = sunAt(state.day, clock.hour);
+    const n = new THREE.Vector3(-dx, 1, -dz).normalize();
+    const soft = sun.daylight >= 0.5 && n.dot(sun.dir) >= 0.375;
+    return `${where}, ${thawed}, ${soft ? "soft in the sun" : "frozen now"}`;
   }
   if (slope < 30 || slope >= 50) return null;
   const keys = state.over === "all" ? Object.keys(PROBLEMS) : [state.over];
   const [key, v] = keys.map((k) => [k, at(k)]).reduce((best, c) => (c[1] > best[1] ? c : best));
   if (v < 0.22) return null;
-  return `${where}, ${PROBLEMS[key].toLowerCase()} ${v.toFixed(2)}${v >= meta.elevated ? " (elevated)" : ""}`;
+  // rounded down, so a value just under the elevated line never prints as on it
+  return `${where}, ${PROBLEMS[key].toLowerCase()} ${(Math.floor(v * 100) / 100).toFixed(2)}${v >= meta.elevated ? " (elevated)" : ""}`;
 }
 
 // summit markers sit on whatever ground is drawn, which rises a little as sharper tiles load

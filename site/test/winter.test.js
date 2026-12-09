@@ -21,6 +21,11 @@ test("between two aspects and two bands the value is blended from all four cells
   assert.equal(winter().at("storm", 0, 112.5, 2900), 27.5);
 });
 
+test("blending follows the slope's place between cells, not only halfway", () => {
+  // a quarter of the way from east to south-east, three quarters from band 1's middle to band 2's
+  assert.equal(winter().at("storm", 0, 101.25, 2675), 19.75);
+});
+
 test("a slope facing just west of north blends north-west with north", () => {
   assert.equal(winter().at("storm", 0, 337.5, 2150), 3.5);
 });

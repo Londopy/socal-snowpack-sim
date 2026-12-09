@@ -69,8 +69,8 @@ what appears on its GitHub release page.
 
 - Avalanche problems and freeze-thaw are drawn as colour washes on the slopes instead of stripes, dots and rings,
   which stayed fixed to the screen while the map moved. Storm slab is violet, so it no longer looks like a shaded
-  slope, and the four problem colours stay apart for colour-blind readers. Pointing at a slope names the problem
-  there.
+  slope, and the four problem colours pass a colour-blind check. Pointing at a slope names the problem or
+  freeze-thaw state there.
 - The lidar hillshade layer works on the three-ranges map, shaded from the terrain where there is no lidar image.
   It used to be greyed out until a peak was open.
 - On the three-ranges map a drag now moves the map and a right-drag turns it. Peak views still orbit.
