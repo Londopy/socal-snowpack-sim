@@ -98,6 +98,17 @@
       </main>
 
       <div class="pathbox" id="pathbox">
+        <section class="pathcard" id="run-card" hidden aria-labelledby="run-title" aria-live="polite">
+          <h2 id="run-title"></h2>
+          <p class="incident-date" id="run-peak"></p>
+          <dl class="path-stats" id="run-stats"></dl>
+          <p id="run-what"></p>
+          <p class="path-note" id="run-placed"></p>
+          <p class="path-note" id="run-sources"></p>
+          <div class="path-nav">
+            <button type="button" id="run-close">Close</button>
+          </div>
+        </section>
         <section class="pathcard" id="incident-card" hidden aria-labelledby="incident-title" aria-live="polite">
           <h2 id="incident-title"></h2>
           <p class="incident-date" id="incident-date"></p>
@@ -157,6 +168,7 @@
               <label class="toggle" title="Summits the USGS has a name for, with their heights in feet, beside the 34 the model covers"><input type="checkbox" id="summits" /> Named peaks</label>
               <label class="toggle wide" title="Trailheads, parking by trailheads, named campsites and picnic sites, huts and ranger stations, from OpenStreetMap"><input type="checkbox" id="places" /> Trailheads, parking, camps</label>
               <label class="toggle wide" title="Avalanches that someone reported, each with a link to the account. Not a full record"><input type="checkbox" id="incidents" /> Recorded avalanches <i class="k-incident" aria-hidden="true"></i></label>
+              <label class="toggle wide" title="Backcountry ski runs that trip reports name, each drawn as the fall line from its top. Not tracks and not routes"><input type="checkbox" id="backcountry" /> Backcountry ski runs <i class="k-run" aria-hidden="true"></i></label>
               <label class="toggle wide" id="closure-toggle" hidden title="Hatch the approximate area closed by Forest Order 05-01-26-15"><input type="checkbox" id="closure-switch" /> Closed area <i class="k-closure" aria-hidden="true"></i></label>
               <label class="toggle" id="routes-toggle" hidden title="Routes that stayed outside the Mt. Baldy closure of December 2026, most traced by computer on a lidar model. Not GPS tracks and not for navigation"><input type="checkbox" id="routes" /> Routes <i class="k-route" aria-hidden="true"></i></label>
             </div>
@@ -181,6 +193,7 @@
             </p>
             <p class="closure-key incident-key" id="incident-key" hidden><i class="k-incident" aria-hidden="true"></i>An avalanche with a published account, placed as near as the account allows. These are the few whose accounts were found and read, not a full record: most slides here are never reported, and a slope with no diamond near it is no safer for that.
               <button type="button" id="incident-tour">Go through them</button></p>
+            <p class="closure-key" id="run-key" hidden><i class="k-run" aria-hidden="true"></i>A backcountry run that trip reports name. The line is the fall line from its top, computed on this map's terrain: not a track, not a route, and no sign that the slope is in condition or safe. On a peak's map, click a name for the run and its sources.</p>
             <div class="route-note" id="route-note" hidden>
               <h3>These lines are not GPS tracks</h3>
               <ul>

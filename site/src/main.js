@@ -57,7 +57,7 @@ const OVERPRINTS = [
   { key: "freeze", name: "Freeze-thaw", sw: "repeating-linear-gradient(45deg, var(--ink) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, var(--ink) 0 1px, transparent 1px 4px)" },
 ];
 
-const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, ski: false, summits: false, places: false, incidents: false, closure: false, cam: null, winter: "typical", day: null };
+const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, ski: false, summits: false, places: false, incidents: false, backcountry: false, closure: false, cam: null, winter: "typical", day: null };
 let meta;
 let winters;
 let model;
@@ -96,6 +96,7 @@ function readHash() {
   state.summits = h.get("n") === "1";
   state.places = h.get("a") === "1";
   state.incidents = h.get("i") === "1";
+  state.backcountry = h.get("b") === "1";
   // the routes exist to stay outside the closed area, so a link with them on shows it too
   // unless it says otherwise
   state.closure = h.has("z") ? h.get("z") === "1" : state.routes && state.peak === "baldy";
@@ -124,6 +125,7 @@ function writeHash() {
     if (state.summits) h.set("n", "1");
     if (state.places) h.set("a", "1");
     if (state.incidents) h.set("i", "1");
+    if (state.backcountry) h.set("b", "1");
     // nothing to say about the hatching once the order has ended
     if (closureOn()) h.set("z", "1");
     else if (routesOn() && Date.now() < CLOSURE_ENDS) h.set("z", "0");
@@ -280,6 +282,9 @@ function syncControls() {
   $("incidents").checked = state.incidents;
   $("incident-key").hidden = !state.incidents;
   if (!state.incidents && incidentAt != null) showIncident(null);
+  $("backcountry").checked = state.backcountry;
+  $("run-key").hidden = !state.backcountry;
+  if (!state.backcountry && runAt != null) showRun(null);
   $("closure-switch").checked = closureOn();
   $("closure-toggle").hidden = Date.now() >= CLOSURE_ENDS;
   $("closure-key").hidden = !closureOn();
@@ -340,6 +345,7 @@ const EXTRAS = {
   summits: { what: "the named peaks", rows: [] },
   places: { what: "the trailheads and campsites", rows: [] },
   incidents: { what: "the recorded avalanches", rows: [] },
+  backcountry: { what: "the backcountry ski runs", rows: [] },
 };
 const NAMED = ["summits", "places"];
 const PLACE_NAMES = { trailhead: "Trailhead", parking: "Parking", camp: "Campsite", picnic: "Picnic site", hut: "Hut", ranger: "Ranger station" };
@@ -361,6 +367,7 @@ async function showExtras(name) {
     }
   }
   if (current) placeMarkers();
+  if (current && name === "backcountry") drawRuns();
 }
 
 // what the search box found last; it keeps its name on the map until the box is emptied
@@ -410,6 +417,46 @@ function buildPlaceSearch() {
       if (current) placeMarkers();
     },
   });
+}
+
+// the backcountry run whose card is open, as its place in the list
+let runAt = null;
+
+// Open one backcountry run's card, or close it with null
+function showRun(i) {
+  runAt = i;
+  $("run-card").hidden = i == null;
+  for (const [key, m] of markers) {
+    if (key === `run:${i}`) m.el.setAttribute("aria-current", "true");
+    else if (key.startsWith("run:")) m.el.removeAttribute("aria-current");
+  }
+  if (i == null) return;
+  const run = EXTRAS.backcountry.rows[i];
+  const row = (name, value) => `<dt>${name}</dt><dd>${value}</dd>`;
+  $("run-title").textContent = run.name;
+  $("run-peak").textContent = run.peak;
+  $("run-stats").innerHTML =
+    row("Top", `${run.top_ft.toLocaleString()} ft`) +
+    row("Bottom", `${run.bottom_ft.toLocaleString()} ft`) +
+    row("Drop", `${run.drop_ft.toLocaleString()} ft`) +
+    row("Length", `${(run.length_m / 1000).toFixed(2)} km`) +
+    row("Steepest 100 m", `${run.steepest_deg}°`);
+  $("run-what").textContent = run.what;
+  $("run-placed").textContent = `${run.placed} The line is the fall line computed on this map's terrain, not a track. It says nothing about snow, conditions or safety.`;
+  const links = run.sources.flatMap((s, k) => {
+    const a = document.createElement("a");
+    a.href = s.url;
+    a.textContent = s.name;
+    return k ? [", ", a] : [a];
+  });
+  $("run-sources").replaceChildren("From ", ...links, ".");
+  $("run-card").scrollIntoView({ block: "nearest" });
+}
+
+// the backcountry runs' lines, laid on whatever ground is in view
+function drawRuns() {
+  const rows = state.backcountry ? EXTRAS.backcountry.rows : [];
+  paths.set("backcountry", rows.length ? trace(rows.map((run) => run.line), groundFor).samples : null);
 }
 
 // the recorded avalanche whose account is open, as its place in the list
@@ -933,6 +980,28 @@ function placeMarkers() {
       markers.set(`incident:${i}`, { el: b, at });
     });
   }
+  // on the three-ranges map a run's name would sit on its peak's and take its clicks
+  if (state.backcountry && current.kind !== "region") {
+    EXTRAS.backcountry.rows.forEach((run, i) => {
+      // halfway down the part of the line on this sheet, clear of the summit marker at its top
+      const on = run.line.map((p) => current.pos(...p)).filter(Boolean);
+      const at = on[Math.floor(on.length / 2)];
+      if (!at) return;
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "marker run";
+      // ahead of the minor peaks, behind the recorded avalanches
+      b.dataset.rank = 2.1e4 + i;
+      const label = document.createElement("span");
+      label.textContent = run.name;
+      b.append(label);
+      b.setAttribute("aria-label", `Backcountry ski run: ${run.name}, ${run.peak}`);
+      if (i === runAt) b.setAttribute("aria-current", "true");
+      b.addEventListener("click", () => showRun(i));
+      box.append(b);
+      markers.set(`run:${i}`, { el: b, at });
+    });
+  }
   if (state.summits) {
     EXTRAS.summits.rows.forEach(([name, lat, lon, ft], i) => {
       const at = current.pos(lat, lon);
@@ -1350,6 +1419,7 @@ function retraceSoon() {
     drawTram();
     measure.retrace();
     track.retrace();
+    drawRuns();
   }, 400);
 }
 
@@ -1394,6 +1464,7 @@ async function showPlace(place, cam) {
   drawTram();
   measure.retrace();
   track.retrace();
+  drawRuns();
   for (const name in EXTRAS) if (state[name] && !EXTRAS[name].kinds) showExtras(name);
   showExag(place.exag);
   scene.setOverlay("lines", null);
@@ -2068,6 +2139,7 @@ function keys(e) {
     if (tour.active) tour.end();
     measure.stop();
     showIncident(null);
+    showRun(null);
     return;
   }
   if (!$("findings").hidden || !$("about").hidden) return;
@@ -2132,6 +2204,7 @@ async function boot() {
   buildControls();
   buildPlaceSearch();
   buildIncidents();
+  $("run-close").addEventListener("click", () => showRun(null));
   scene.setOverprint(state.over);
   scene.setSnow(state.snow);
   scene.setLayer(state.layer);
