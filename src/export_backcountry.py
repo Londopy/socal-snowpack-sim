@@ -1,9 +1,10 @@
 """Export backcountry ski runs for the 3D site.
 
-Nobody publishes these as map data, so each run in src/backcountry_runs.json is a name, the
-point it starts from and where that came from. The line drawn for it is computed here: from
-the start it follows the steepest way down the terrain until the ground levels out, or it
-reaches the height the run is said to end at. It is the fall line, not anyone's track.
+Nobody publishes these as map data, so each run in src/backcountry_runs.json is a name, a
+seed point on its slope (or the top itself, where a landmark gives it) and where that came from. The line drawn for it is computed here:
+straight up from the seed to the top of the slope, then the steepest way down from there
+until the ground levels out or it reaches the height the run is said to end at. It is the
+fall line, not anyone's track.
 Writes site/public/data/backcountry.json.
 
 Usage:  python src/export_backcountry.py        (after export_site.py)
@@ -22,11 +23,13 @@ OUT = os.path.join(ROOT, "site", "public", "data")
 RUNS = os.path.join(ROOT, "src", "backcountry_runs.json")
 FT = 3.28084
 # the ground looked at round each start, and the size of a cell of it
-HALF_M = 3000.0
+HALF_M = 5000.0
 CELL_M = 10.0
 # a run is over where the ground eases to this, and never longer than that
 FLAT_DEG = 12.0
-LONGEST_M = 4500.0
+# but not before it has got going: a rounded top is flat as well
+STEEP_DEG = 25.0
+LONGEST_M = 6000.0
 TOLERANCE_M = 6.0
 
 
@@ -39,23 +42,50 @@ def height(elev, r, c):
     return float(top * (1 - fr) + low * fr)
 
 
+def slope_at(elev, cell, r, c):
+    """How fast the ground rises to the south and to the east, in metres a metre."""
+    return ((height(elev, r + 0.5, c) - height(elev, r - 0.5, c)) / cell,
+            (height(elev, r, c + 0.5) - height(elev, r, c - 0.5)) / cell)
+
+
+def climb(elev, cell, start):
+    """Straight up from start to where the ground stops rising, and the point one step
+    short of that, so that a line begun there comes back down the side it went up."""
+    rows, cols = elev.shape
+    r, c = start
+    last = (float(r), float(c))
+    while 1 <= r < rows - 2 and 1 <= c < cols - 2:
+        up_r, up_c = slope_at(elev, cell, r, c)
+        steep = math.hypot(up_r, up_c)
+        if not steep:
+            break
+        nr, nc = r + up_r / steep, c + up_c / steep
+        if not (1 <= nr < rows - 2 and 1 <= nc < cols - 2) or height(elev, nr, nc) <= height(elev, r, c):
+            break
+        last = (float(r), float(c))
+        r, c = nr, nc
+    return last
+
+
 def fall_line(elev, cell, start, floor=None, longest=LONGEST_M, flat_deg=FLAT_DEG):
     """The way down from start, as (row, col) points one cell apart. It ends at `floor`
-    metres, where the ground eases below flat_deg, in a hollow, at the grid's edge, or
-    after `longest` metres."""
+    metres, where the ground eases below flat_deg once it has been steep, in a hollow, at
+    the grid's edge, or after `longest` metres."""
     rows, cols = elev.shape
     r, c = start
     line = [(float(r), float(c))]
+    going = False
     while (len(line) - 1) * cell < longest:
         if not (1 <= r < rows - 2 and 1 <= c < cols - 2):
             break
         here = height(elev, r, c)
         if floor is not None and here <= floor:
             break
-        down_r = (height(elev, r + 0.5, c) - height(elev, r - 0.5, c)) / cell
-        down_c = (height(elev, r, c + 0.5) - height(elev, r, c - 0.5)) / cell
+        down_r, down_c = slope_at(elev, cell, r, c)
         steep = math.hypot(down_r, down_c)
-        if math.degrees(math.atan(steep)) < flat_deg:
+        angle = math.degrees(math.atan(steep))
+        going = going or angle >= STEEP_DEG
+        if not steep or (going and angle < flat_deg):
             break
         r, c = r - down_r / steep, c - down_c / steep
         if not (0 <= r < rows - 1 and 0 <= c < cols - 1) or height(elev, r, c) >= here:
@@ -79,14 +109,15 @@ def figures(line, heights, cell):
 
 def trace(run):
     """One run's line as [lat, lon] points, and its figures."""
-    lat, lon = run["top"]
+    lat, lon = run.get("top") or run["seed"]
     x, y = merc(lat, lon)
     # mercator metres are longer than ground metres this far north
     k = 1 / math.cos(math.radians(lat))
     n = int(2 * HALF_M / CELL_M) + 1
     elev = sample_grid(x - HALF_M * k, y - HALF_M * k, x + HALF_M * k, y + HALF_M * k, PEAK_ZOOM, n, n)
     floor = run["bottom_ft"] / FT if "bottom_ft" in run else None
-    line = fall_line(elev, CELL_M, ((n - 1) / 2, (n - 1) / 2), floor)
+    mid = ((n - 1) / 2, (n - 1) / 2)
+    line = fall_line(elev, CELL_M, mid if "top" in run else climb(elev, CELL_M, mid), floor)
     heights = [height(elev, r, c) for r, c in line]
     step = CELL_M * k
     pts = simplify([(x + (c - (n - 1) / 2) * step, y - (r - (n - 1) / 2) * step) for r, c in line], TOLERANCE_M * k)
@@ -99,10 +130,11 @@ def main():
     runs = []
     for run in listed["runs"]:
         line, facts = trace(run)
-        runs.append({"name": run["name"], "peak": run["peak"], **facts, "line": line, "sources": run["sources"]})
+        runs.append({"name": run["name"], "peak": run["peak"], **facts, "what": run["what"], "placed": run["placed"],
+                     "line": line, "sources": run["sources"]})
         print(f"{run['name']:32s} {facts['top_ft']:6d} to {facts['bottom_ft']:6d} ft, {facts['length_m']:5d} m, steepest {facts['steepest_deg']} deg")
     with open(os.path.join(OUT, "backcountry.json"), "w", encoding="utf-8") as f:
-        json.dump({"about": listed["about"], "runs": runs}, f, separators=(",", ":"), ensure_ascii=False)
+        json.dump({"about": listed["about"], "backcountry": runs}, f, separators=(",", ":"), ensure_ascii=False)
 
 
 if __name__ == "__main__":

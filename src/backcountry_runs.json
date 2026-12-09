@@ -1,0 +1,111 @@
+{
+  "about": "Backcountry ski runs that trip reports and route pages name. Nobody publishes them as map data. Each has a seed, a point on the slope taken from the account and the terrain, or its top where a landmark gives one. The line on the map is computed by export_backcountry.py: from a seed up to the top of that slope, then down the fall line. The lines are not tracks and are not for navigation.",
+  "runs": [
+    {
+      "name": "Baldy Bowl",
+      "peak": "Mt. Baldy",
+      "seed": [34.2835, -117.639],
+      "bottom_ft": 8200,
+      "what": "The cirque on Mt. Baldy's south-east side, skied from its rim down to the San Antonio Ski Hut at about 8,200 ft. The short, steep chutes at its head, Girly Man, Hourglass, Dostie's Dare and Rosie's Alley among them, are too small and too close together to trace apart on this terrain, so they are named here and not drawn.",
+      "placed": "Started from the top of the slope above the middle of the bowl and stopped at the hut's height.",
+      "sources": [
+        { "name": "SierraDescents, Skiing Baldy Bowl", "url": "https://sierradescents.com/2009/01/baldy-bowl.html" },
+        { "name": "Wikipedia, Baldy Bowl", "url": "https://en.wikipedia.org/wiki/Baldy_Bowl" },
+        { "name": "SierraDescents, Revenge of the Girly Man", "url": "https://sierradescents.com/skiing/san-antonio/girly-man.html" },
+        { "name": "SierraDescents, Hourglass Chute", "url": "https://sierradescents.com/2009/02/baldy-hourglass-chute.html" },
+        { "name": "SierraDescents, North Face and Dare Chute", "url": "https://www.sierradescents.com/2009/03/baldy-north-and-dare.html" },
+        { "name": "SierraDescents, Rosie's Alley", "url": "https://sierradescents.com/2024/04/skiing-rosies-alley.html" }
+      ]
+    },
+    {
+      "name": "Mt. Baldy north face",
+      "peak": "Mt. Baldy",
+      "seed": [34.29172, -117.64624],
+      "bottom_ft": 9000,
+      "what": "The face north of the summit, which the accounts find icy more often than not. Only its upper part is drawn: they ski a few hundred feet and climb back out, and none says where a full descent ends.",
+      "placed": "Started just north of the summit and stopped about 1,000 ft down.",
+      "sources": [
+        { "name": "SierraDescents, Mt. Baldy North Face", "url": "https://sierradescents.com/2008/03/mt-baldy-north-face.html" },
+        { "name": "SierraDescents, North Face and Dare Chute", "url": "https://www.sierradescents.com/2009/03/baldy-north-and-dare.html" }
+      ]
+    },
+    {
+      "name": "Throop Peak north gully",
+      "peak": "Throop Peak",
+      "seed": [34.3532, -117.79923],
+      "bottom_ft": 7650,
+      "what": "From the summit down the north gully to Highway 2, about 1,500 ft. Several chutes on this face funnel to the same point on the road.",
+      "placed": "Started just north of the summit and stopped 1,500 ft below it.",
+      "sources": [
+        { "name": "SierraDescents, Throop Peak North Gully", "url": "https://sierradescents.com/2024/05/throop-peak-north-gully.html" },
+        { "name": "SierraDescents, San Gorgonio Mountain (comments)", "url": "https://www.sierradescents.com/2010/05/san-gorgonio-mountain.html" }
+      ]
+    },
+    {
+      "name": "Baden-Powell north gullies",
+      "peak": "Mt. Baden-Powell",
+      "seed": [34.36122, -117.7647],
+      "bottom_ft": 7400,
+      "what": "Several gullies drop from the summit ridge, and the accounts ski them to somewhere between 7,000 and 7,500 ft. One fall line stands for all of them.",
+      "placed": "Started just north of the summit and stopped at 7,400 ft.",
+      "sources": [
+        { "name": "SierraDescents, The Gullies of Baden-Powell", "url": "https://www.sierradescents.com/2019/04/the-gullies-of-baden-powell.html" }
+      ]
+    },
+    {
+      "name": "San Gorgonio north face",
+      "peak": "San Gorgonio Mountain",
+      "seed": [34.10279, -116.82411],
+      "what": "Seen from Dry Lake the north face has four chutes, skied from the summit ridge to the foot of the face and out toward the lake. One fall line stands for all four.",
+      "placed": "Started just north of the summit and ended where the ground levels out.",
+      "sources": [
+        { "name": "SummitPost, North Face (Middle East Chute)", "url": "https://summitpost.org/north-face-middle-east-chute/450943" },
+        { "name": "SierraDescents, San Gorgonio Mountain", "url": "https://www.sierradescents.com/2010/05/san-gorgonio-mountain.html" }
+      ]
+    },
+    {
+      "name": "The Big Draw",
+      "peak": "San Gorgonio Mountain",
+      "top": [34.10138, -116.83874],
+      "what": "The bowl under the saddle between San Gorgonio and Jepson Peak, which is the name that saddle is better known by.",
+      "placed": "Started under the lowest point of the ridge between the two summits and ended where the ground levels out.",
+      "sources": [
+        { "name": "SummitPost, Gorgonio/Jepson Saddle", "url": "https://summitpost.org/gorgonio-jepson-saddle/416012" }
+      ]
+    },
+    {
+      "name": "Jepson Peak north gullies",
+      "peak": "Jepson Peak",
+      "seed": [34.10428, -116.84207],
+      "bottom_ft": 9900,
+      "what": "Three main gullies rise about 1,300 ft out of Jepson Bowl on the north side, at about 35 degrees and steeper near the top. One fall line stands for all three.",
+      "placed": "Started just north of the summit and stopped 1,300 ft below it.",
+      "sources": [
+        { "name": "SummitPost, Jepson Peak", "url": "https://www.summitpost.org/mountain/rock/151528/jepson-peak.html" }
+      ]
+    },
+    {
+      "name": "Dollar Couloir",
+      "peak": "Charlton Peak",
+      "seed": [34.11746, -116.85368],
+      "bottom_ft": 9450,
+      "what": "On Charlton Peak's north side, from about 10,700 ft just short of the summit down half a mile to about 9,450 ft above Dollar Lake. It averages about 35 degrees, with about 41 near 9,990 ft.",
+      "placed": "Started just north of the summit and stopped at 9,450 ft.",
+      "sources": [
+        { "name": "SummitPost, Dollar Couloir", "url": "https://summitpost.org/dollar-couloir/509108" }
+      ]
+    },
+    {
+      "name": "Snow Creek",
+      "peak": "San Jacinto Peak",
+      "seed": [33.81842, -116.67948],
+      "bottom_ft": 6000,
+      "what": "The north face of San Jacinto, skied from the summit for as far as the snow lasts. Lower down the canyon has a rock step called the Chockstone, and the way out at the bottom crosses Desert Water Agency land, where entry is not allowed.",
+      "placed": "Started just north of the summit and stopped at 6,000 ft. How far down it can be skied depends on the year.",
+      "sources": [
+        { "name": "SierraDescents, Skiing Snow Creek", "url": "https://www.sierradescents.com/skiing/san-jacinto/snow-creek.html" },
+        { "name": "Mountain Project, Snow Creek", "url": "https://mountainproject.com/route/107106623/snow-creek" }
+      ]
+    }
+  ]
+}

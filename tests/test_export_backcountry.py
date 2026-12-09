@@ -69,3 +69,25 @@ def test_figures_for_a_line_shorter_than_a_hundred_metres_use_all_of_it():
     f = eb.figures([(0.0, 0.0), (1.0, 0.0), (2.0, 0.0)], [3000.0, 2992.0, 2984.0], CELL)
     assert f["length_m"] == 20
     assert f["steepest_deg"] == round(math.degrees(math.atan(0.8)))
+
+
+def test_climb_goes_to_the_top_of_the_slope_and_stops_a_step_short_on_the_same_side():
+    rows, cols = 100, 60
+    r = np.arange(rows)[:, None] * np.ones((1, cols))
+    # a ridge along row 30: the ground falls away to the north and to the south of it
+    ridge = 3000.0 - 5.0 * np.abs(r - 30)
+    top = eb.climb(ridge, CELL, (60.0, 25.0))
+    assert 30.0 < top[0] <= 32.0
+    assert abs(top[1] - 25.0) < 1e-6
+    # and the line from there comes back down the south side
+    line = eb.fall_line(ridge, CELL, top, longest=300.0)
+    assert line[-1][0] > 50
+
+
+def test_a_line_begun_on_a_rounded_top_gets_going_before_it_can_stop_for_flat_ground():
+    rows = 120
+    r = np.arange(rows)[:, None] * np.ones((1, 60))
+    # a dome: nearly level for the first cells, steepening to 45 degrees, then a flat valley
+    dome = np.where(r < 60, 3000.0 - (r * CELL) ** 2 / 1200.0, 3000.0 - 300.0 - 0.2 * (r - 60))
+    line = eb.fall_line(dome, CELL, (2.0, 30.0), longest=5000.0)
+    assert 58 <= line[-1][0] <= 64
