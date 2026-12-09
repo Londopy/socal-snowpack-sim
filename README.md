@@ -335,7 +335,7 @@ another. `python src/export_routes.py path/to/routes.kml` converts the unofficia
 `python src/export_summits.py` lists the named summits on the map from the USGS Geographic
 Names Information System. `python src/export_places.py` pulls trailheads, campsites and the like from OpenStreetMap.
 `python src/export_ski.py` pulls ski runs and lifts from OpenStreetMap and adds the hand-traced
-old runs in `src/old_ski_runs.json`. `python src/export_lines.py` rebuilds the trails and roads in `site/public/data/lines.json`
+old runs in `src/old_ski_runs.json`; it also writes the Palm Springs tramway's line to `tram.json`. `python src/export_lines.py` rebuilds the trails and roads in `site/public/data/lines.json`
 from the USGS National Map (it caches the downloads in `data/lines/`).
 
 The Baldy Bowl close-up has its own two steps. `python src/export_bowl.py` pulls the 3 m grid and

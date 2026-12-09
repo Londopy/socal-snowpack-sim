@@ -39,9 +39,9 @@ and runs courses.</p>
   are traced by eye along the cleared swaths in an aerial photo and only approximate. Those two are named on the map
   with when they closed, as local history pages give it. A run on the map is not a statement that an area is
   open.</li>
-  <li><b>Palm Springs Aerial Tramway:</b> drawn on every map as a dash-and-dot line with its name, whatever is switched
-  on, since it is how most people reach San Jacinto's high country. It is a tramway, not a ski lift, and no ski area
-  is at the top of it. Its line is from OpenStreetMap.</li>
+  <li><b>Palm Springs Aerial Tramway:</b> drawn on the three-ranges map as a dash-and-dot line with its name, whatever
+  is switched on. It runs up the east side of San Jacinto. It is a tramway, not a ski lift, and no ski area is at the
+  top of it. Its line is from OpenStreetMap.</li>
   <li><b>Sun and shadows:</b> switch on the day clock and the terrain is lit from where the sun is at that hour on that
   date, with the shadows the ridges cast. The clock shows sunrise and sunset over a flat horizon and the sun's path
   across the sky, turned to match the map. Its times are local solar time, which stays within about half an hour of

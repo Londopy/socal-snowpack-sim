@@ -466,8 +466,8 @@ function buildIncidents() {
   });
 }
 
-// The Palm Springs Aerial Tramway is on every map, whatever is switched on. It is how most
-// people get up San Jacinto, and drawn among the ski lifts it read as one
+// The Palm Springs Aerial Tramway is drawn wherever it is on the sheet, whatever is switched
+// on. Among the ski lifts it read as one. Only the three-ranges map reaches it
 let tram = null;
 
 async function loadTram() {
@@ -958,6 +958,8 @@ function placeMarkers() {
     });
   }
   const tramAt = tram && current.pos(...tram.line[Math.floor(tram.line.length / 2)]);
+  // its key in the legend goes with it, so the legend never describes what is not on the map
+  $("tram-key").hidden = !tramAt;
   if (tramAt) {
     const el = document.createElement("div");
     el.className = "marker tram";

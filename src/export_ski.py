@@ -50,10 +50,13 @@ def classify(tags):
 
 def ski_ways(ways):
     """The (tags, points) ways that belong on a ski map: every run, and the lifts that have a
-    run within reach. Abandoned lifts stay, since their runs are the ones traced by hand."""
+    run within reach. Abandoned lifts stay, since their runs are the ones traced by hand.
+    A cable car is the tramway, which the map draws on its own, however near a run it comes."""
     run_points = [p for tags, points in ways if "aerialway" not in tags for p in points]
 
     def keep(tags, points):
+        if tags.get("aerialway") == "cable_car":
+            return False
         if "aerialway" not in tags or classify(tags) == "old":
             return True
         return any(metres_apart(p, q) <= NEAR_RUN_M for p in points for q in run_points)
@@ -64,9 +67,9 @@ def ski_ways(ways):
 def tramway(ways):
     """The name and line of the one cable car on the sheet, the Palm Springs Aerial Tramway."""
     for tags, points in ways:
-        if tags.get("aerialway") == "cable_car":
+        if tags.get("aerialway") == "cable_car" and tags.get("name"):
             return {"name": tags["name"], "line": [[round(lat, 5), round(lon, 5)] for lat, lon in points]}
-    raise LookupError("no cable car in the OpenStreetMap answer, so there is no tramway to draw")
+    raise LookupError("no named cable car in the OpenStreetMap answer, so there is no tramway to draw")
 
 
 def old_areas():
@@ -91,8 +94,10 @@ def main():
     counts = dict.fromkeys(CLASSES, 0)
     lines = []
     everything = [(w["tags"], [(p["lat"], p["lon"]) for p in w["geometry"]]) for w in fetch(bbox)]
+    # worked out before the file is opened, so a reply with no tramway leaves the old file as it was
+    tram = dict(attribution=overpass.ATTRIBUTION, **tramway(everything))
     with open(os.path.join(OUT, "tram.json"), "w", encoding="utf-8") as f:
-        json.dump(dict(attribution=overpass.ATTRIBUTION, **tramway(everything)), f, separators=(",", ":"))
+        json.dump(tram, f, separators=(",", ":"))
     found = ski_ways(everything)
     ways = [(classify(tags), points) for tags, points in found]
     ways += [("old", run) for run in old_runs()]

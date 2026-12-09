@@ -50,6 +50,11 @@ def test_the_tramway_is_not_a_ski_lift():
     assert es.ski_ways([RUN, TRAM]) == [RUN]
 
 
+def test_a_cable_car_is_not_a_ski_lift_even_beside_a_run():
+    beside = ({"aerialway": "cable_car", "name": "Tram"}, [(34.2302, -116.8902), (34.2278, -116.8878)])
+    assert es.ski_ways([RUN, beside]) == [RUN]
+
+
 def test_the_tramway_is_exported_on_its_own_with_its_name():
     chair = ({"aerialway": "chair_lift"}, [(34.2305, -116.8905), (34.2275, -116.8875)])
     assert es.tramway([RUN, chair, TRAM]) == {
