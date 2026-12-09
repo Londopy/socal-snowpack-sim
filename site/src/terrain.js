@@ -57,3 +57,28 @@ export function heightAt(dem, u, v) {
   const b = H[i + dem.width] * (1 - fx) + H[i + dem.width + 1] * fx;
   return a * (1 - fy) + b * fy;
 }
+
+// Whether a sheet's ground stands between the camera and a point, so a marker there would show
+// through a ridge. The camera is in the space the mesh is drawn in, heights times exag; the
+// point's height is in metres. The grid only covers the sheet, so the walk skips what lies off
+// it, and it stops two cells short of the point so a cell's average cannot hide a marker in a
+// narrow valley. A camera under the ground, as it can be in the middle of a flight, hides nothing
+export function behindGround(dem, width, depth, exag, cam, at) {
+  const on = (x, z) => Math.abs(x) <= width / 2 && Math.abs(z) <= depth / 2;
+  const ground = (x, z) => heightAt(dem, x / width + 0.5, z / depth + 0.5) * exag;
+  if (on(cam.x, cam.z) && ground(cam.x, cam.z) > cam.y) return false;
+  const dx = at.x - cam.x;
+  const dz = at.z - cam.z;
+  const dist = Math.hypot(dx, dz);
+  const near = Math.max(80, (2 * width) / (dem.width - 1));
+  const n = THREE.MathUtils.clamp(Math.round(dist / 40), 8, 96);
+  for (let i = 1; i < n; i++) {
+    const t = i / n;
+    if ((1 - t) * dist < near) break;
+    const x = cam.x + dx * t;
+    const z = cam.z + dz * t;
+    if (!on(x, z)) continue;
+    if (ground(x, z) > cam.y + (at.y * exag - cam.y) * t + 10 * exag) return true;
+  }
+  return false;
+}

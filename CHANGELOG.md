@@ -80,6 +80,8 @@ what appears on its GitHub release page.
 ### Fixed
 
 - The lifts of a tubing hill and an alpine slide in Big Bear are no longer drawn as ski lifts.
+- Names of campsites, trailheads, peaks and runs on the far side of a ridge no longer show through it.
+- Trails are wider, with a pale edge, so they stand out on snow.
 - Trails and roads keep the same width on screen at every zoom. They used to swell into blobs or thin out as
   the map sharpened.
 - About uses the width of the panel on a wide screen instead of one narrow column.

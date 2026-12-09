@@ -6,7 +6,7 @@ import "@fontsource/barlow-condensed/600.css";
 import "./style.css";
 import * as THREE from "three";
 import { Scene } from "./scene.js";
-import { loadHeights, loadImage, heightAt } from "./terrain.js";
+import { loadHeights, loadImage, heightAt, behindGround } from "./terrain.js";
 import { stitch } from "./imagery.js";
 import { Tiles } from "./tiles.js";
 import { Lines, MAP_LINES, SKI_LINES, CLOSURE_LINES } from "./lines.js";
@@ -1064,7 +1064,9 @@ function updateMarkers() {
   const shown = [];
   for (const m of markers.values()) {
     const s = scene.project(m.at.x, m.at.y, m.at.z);
-    s.visible &&= !behindGround(m.at);
+    // the sheet's own grid, not the finer tiles, as this runs for every marker in every frame the
+    // map moves; a focused marker stays, so moving the map never takes the focus off it
+    s.visible &&= m.el === document.activeElement || !behindGround(current.dem, current.width, current.depth, scene.uniforms.uExag.value, scene.camera.position, m.at);
     m.el.style.display = s.visible ? "" : "none";
     m.el.style.transform = `translate(${s.x}px, ${s.y}px) translate(-50%, -100%)`;
     m.s = s;
@@ -1126,32 +1128,6 @@ function updateMarkers() {
     if (spot && m.extra) boxes.push(triangle(m));
     if (spot?.line) boxes.push(spot.line);
   }
-}
-
-// Whether ground on this sheet stands between the camera and a point, so a marker there
-// would show through a ridge. It reads the sheet's own grid, not the finer tiles, as it runs
-// for every marker in every frame the map moves; the last two cells before the point are left
-// out so a coarse cell's average cannot hide a marker in a narrow valley
-function behindGround(at) {
-  const { dem, width, depth } = current;
-  const exag = scene.uniforms.uExag.value;
-  const c = scene.camera.position;
-  const dx = at.x - c.x;
-  const dz = at.z - c.z;
-  const dist = Math.hypot(dx, dz);
-  const near = Math.max(80, (2 * width) / (dem.width - 1));
-  const n = THREE.MathUtils.clamp(Math.round(dist / 40), 8, 96);
-  for (let i = 1; i < n; i++) {
-    const t = i / n;
-    if ((1 - t) * dist < near) break;
-    const x = c.x + dx * t;
-    const z = c.z + dz * t;
-    // ground off the sheet is not drawn
-    if (Math.abs(x) > width / 2 || Math.abs(z) > depth / 2) continue;
-    const y = c.y + (at.y * exag - c.y) * t;
-    if (heightAt(dem, x / width + 0.5, z / depth + 0.5) * exag > y + 10 * exag) return true;
-  }
-  return false;
 }
 
 const NICE = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000];
