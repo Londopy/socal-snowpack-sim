@@ -242,6 +242,10 @@ h2, legend {
 .aim { display: none; position: absolute; left: 50%; top: 50%; width: 21px; height: 21px; translate: -50% -50%; pointer-events: none; background: linear-gradient(#2b2a33, #2b2a33) center / 100% 1.5px no-repeat, linear-gradient(#2b2a33, #2b2a33) center / 1.5px 100% no-repeat; filter: drop-shadow(0 0 1px #f4f3ec) drop-shadow(0 0 1px #f4f3ec); }
 .frame.measuring #map.keys ~ .aim { display: block; }
 
+/* elevations on the contour lines, in the lines' own brown, or near-white over the air photo */
+.contour-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.contour-label { position: absolute; left: 0; top: 0; font: 600 11px/1 var(--cond); letter-spacing: 0.04em; color: #5c381f; white-space: nowrap; text-shadow: 0 0 2px #f4f3ec, 0 0 2px #f4f3ec, 0 0 4px #f4f3ec, 0 0 4px #f4f3ec; }
+.contour-labels.on-photo .contour-label { color: #f5f2e6; text-shadow: 0 0 2px #1d1c23, 0 0 2px #1d1c23, 0 0 4px #1d1c23; }
 .markers { position: absolute; inset: 0; pointer-events: none; }
 .marker {
   position: absolute;
