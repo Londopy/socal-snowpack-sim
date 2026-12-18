@@ -2,7 +2,8 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { terrainGeometry } from "./terrain.js";
 import { shape, stepsFor } from "./shape.js";
-import { vertex, fragment, skirtVertex, skirtFragment, sunHoursVertex, sunHoursFragment, LAYERS, OVERPRINTS } from "./shaders.js";
+import { skyFor, TONES } from "./sky.js";
+import { vertex, fragment, skirtVertex, skirtFragment, skyVertex, skyFragment, sunHoursVertex, sunHoursFragment, LAYERS, OVERPRINTS } from "./shaders.js";
 
 const SUN_AZ = THREE.MathUtils.degToRad(315);
 const SUN_ALT = THREE.MathUtils.degToRad(40);
@@ -117,15 +118,32 @@ export class Scene {
       uniforms: this.skirtUniforms,
       side: THREE.DoubleSide,
     });
+    this.skyUniforms = {
+      uSky: { value: new THREE.Color() },
+      uHorizon: { value: new THREE.Color() },
+      uHaze: { value: new THREE.Color() },
+      uHorizonY: { value: 0 },
+    };
+    // drawn first and behind everything; with the clock off the page's paper shows instead
+    this.sky = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({ vertexShader: skyVertex, fragmentShader: skyFragment, uniforms: this.skyUniforms, depthTest: false, depthWrite: false }),
+    );
+    this.sky.renderOrder = -1;
+    this.sky.frustumCulled = false;
+    this.sky.visible = false;
+    this.scene.add(this.sky);
+    this.ahead = new THREE.Vector3();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
     this.resize();
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
   setPaper(paper, side, ink) {
-    this.uniforms.uPaper.value.set(paper);
-    this.skirtUniforms.uSide.value.set(side);
-    this.skirtUniforms.uLine.value.set(ink);
+    this.paper = paper;
+    this.side = side;
+    this.ink = ink;
+    this.setSky();
     this.renderer.setClearColor(paper);
   }
 
@@ -149,8 +167,38 @@ export class Scene {
     this.roam?.();
     // haze the far side of whatever is in view, like aerial perspective on a painted relief
     this.uniforms.uFogFar.value = Math.max(this.camera.position.distanceTo(this.controls.target) * 2.2, this.fogMin);
+    if (this.sky.visible) this.skyUniforms.uHorizonY.value = this.horizon();
     this.renderer.render(this.scene, this.camera);
     for (const fn of this.listeners) fn();
+  }
+
+  // where the horizon falls in the view, from -1 at its bottom to 1; above it when the camera
+  // looks straight down
+  horizon() {
+    this.camera.getWorldDirection(this.ahead);
+    this.ahead.y = 0;
+    if (this.ahead.lengthSq() < 1e-6) return 2;
+    return this.ahead.normalize().multiplyScalar(1e7).add(this.camera.position).project(this.camera).y;
+  }
+
+  // The haze and the sky follow the clock's sun: blue by day, warm as the sun gets low, deep
+  // blue at night. With the clock off the map sits on its paper
+  setSky() {
+    const sun = this.uniforms.uClock.value ? this.uniforms.uSun.value.y : null;
+    this.sky.visible = sun !== null;
+    this.skirtUniforms.uSide.value.set(this.side);
+    this.skirtUniforms.uLine.value.set(this.ink);
+    if (sun === null) return void this.uniforms.uPaper.value.set(this.paper);
+    const tones = matchMedia("(prefers-color-scheme: dark)").matches ? TONES.dark : TONES.paper;
+    const { sky, horizon, haze } = skyFor(sun, tones, this.paper);
+    this.skyUniforms.uSky.value.set(sky);
+    this.skyUniforms.uHorizon.value.set(horizon);
+    this.skyUniforms.uHaze.value.set(haze);
+    this.uniforms.uPaper.value.set(haze);
+    // the sheet's cut edge goes dark with the ground, or it would glow at night
+    const dark = 1 - this.uniforms.uDaylight.value;
+    this.skirtUniforms.uSide.value.lerp(this.uniforms.uPaper.value, dark);
+    this.skirtUniforms.uLine.value.lerp(this.uniforms.uPaper.value, dark);
   }
 
   setTerrain(dem, widthM, depthM, exag) {
@@ -311,6 +359,7 @@ export class Scene {
     this.uniforms.uClock.value = Boolean(sun);
     this.uniforms.uSun.value = sun ? sun.dir : this.mapSun;
     this.uniforms.uDaylight.value = sun ? sun.daylight : 1;
+    this.setSky();
   }
 
   setHighlight(aspect, band) {

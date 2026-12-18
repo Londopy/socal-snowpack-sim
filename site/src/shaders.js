@@ -153,6 +153,24 @@ float contour(float h) {
   return near * max(thin * smoothstep(5.0, 13.0, 40.0 / across), thick * smoothstep(10.0, 20.0, 200.0 / across));
 }
 
+float lightness(vec3 c) {
+  return (max(max(c.r, c.g), c.b) + min(min(c.r, c.g), c.b)) / 2.0;
+}
+
+// A wash over snow in the sun goes toward white, by at most a tenth of its lightness, and one
+// out of the sun toward the blue of the sky, by a twentieth of its chroma at the same
+// lightness. Worked on the colour as shown, so the washes still match the legend; the blue has
+// to stay that small to keep a purple wash's hue within a few degrees
+vec3 snowLight(vec3 c, float shade, float day) {
+  vec3 g = pow(c, vec3(1.0 / 2.2));
+  float l = lightness(g);
+  g = mix(g, vec3(1.0), 0.1 * smoothstep(0.75, 1.0, shade) * min(l / max(1.0 - l, 1e-4), 1.0));
+  l = lightness(g);
+  float chroma = max(max(g.r, g.g), g.b) - min(min(g.r, g.g), g.b);
+  vec3 cool = max(g + 0.05 * day * (1.0 - smoothstep(0.0, 0.2, shade)) * chroma * vec3(-0.45, -0.1, 0.55), 0.0);
+  return pow(cool * l / max(lightness(cool), 1e-4), vec3(2.2));
+}
+
 float lines(vec2 p, vec2 dir, float spacing, float width) {
   float d = abs(fract(dot(p, dir) / spacing) - 0.5) * spacing;
   return 1.0 - smoothstep(width * 0.5 - 0.6, width * 0.5 + 0.6, d);
@@ -296,6 +314,7 @@ void main() {
     float iceAllDay = smoothstep(0.7, 0.9, B.y) * (1.0 - cycled);
     // washes shaded with the ground under them, so the slope still reads through
     float light = 0.55 + 0.55 * lit;
+    float day = uClock ? uDaylight : 1.0;
     if (uClock) {
       // illustration only: the model knows a slope thawed and refroze that day, not when, so
       // slopes it flags soften while the real sun is on them and are frozen the rest of the day
@@ -303,11 +322,11 @@ void main() {
       float soft = thawed * smoothstep(0.25, 0.5, dot(n, uSun) * sun) * smoothstep(0.3, 0.7, uDaylight);
       float frozen = max(thawed * (1.0 - soft), iceAllDay);
       col = mix(col, srgb(vec3(0.93, 0.86, 0.72)) * (0.55 + 0.5 * lit), soft * cover * 0.6);
-      col = mix(col, uFreezeColor[2] * light, frozen * cover * 0.5);
+      col = mix(col, snowLight(uFreezeColor[2] * light, shade, day), frozen * cover * 0.5);
     } else {
-      col = mix(col, uFreezeColor[0] * light, corn * cover * 0.7);
-      col = mix(col, uFreezeColor[1] * light, cycled * (1.0 - corn) * cover * 0.5);
-      col = mix(col, uFreezeColor[2] * light, iceAllDay * cover * 0.55);
+      col = mix(col, snowLight(uFreezeColor[0] * light, shade, day), corn * cover * 0.7);
+      col = mix(col, snowLight(uFreezeColor[1] * light, shade, day), cycled * (1.0 - corn) * cover * 0.5);
+      col = mix(col, snowLight(uFreezeColor[2] * light, shade, day), iceAllDay * cover * 0.55);
     }
   }
 
@@ -327,7 +346,7 @@ void main() {
       vec3 pc = vec3(0.0);
       for (int i = 0; i < 4; i++) if (i == k) pc = uProblemColor[i];
       // a wash in the problem's colour, shaded with the ground, twice as strong once elevated
-      col = mix(col, pc * (0.55 + 0.55 * lit), show * (v >= uElevated ? 0.6 : 0.3));
+      col = mix(col, snowLight(pc * (0.55 + 0.55 * lit), shade, uClock ? uDaylight : 1.0), show * (v >= uElevated ? 0.6 : 0.3));
     }
   }
 
@@ -426,6 +445,30 @@ void main() {
     hours += uHoursEach * direct(h, uSuns[i]) * smoothstep(0.0, 0.02, dot(n, uSuns[i]));
   }
   gl_FragColor = vec4(vec3(hours / ${SUN_FULL_H}.0), 1.0);
+}
+`;
+
+// the sky behind the terrain: the horizon's colour at the horizon, rising to the sky's, and
+// the haze's below it, where the ground runs out
+export const skyVertex = /* glsl */ `
+varying float vY;
+void main() {
+  vY = position.y;
+  gl_Position = vec4(position.xy, 1.0, 1.0);
+}
+`;
+
+export const skyFragment = /* glsl */ `
+uniform vec3 uSky;
+uniform vec3 uHorizon;
+uniform vec3 uHaze;
+uniform float uHorizonY;    // where the horizon is, from -1 at the bottom of the view to 1
+varying float vY;
+void main() {
+  float up = vY - uHorizonY;
+  vec3 col = up > 0.0 ? mix(uHorizon, uSky, smoothstep(0.0, 0.7, up)) : mix(uHorizon, uHaze, smoothstep(0.0, 0.12, -up));
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
 }
 `;
 
