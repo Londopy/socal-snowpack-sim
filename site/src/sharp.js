@@ -42,7 +42,8 @@ export function blockBox(x, y, stride) {
 // True for a 4 m block whose heights were stretched from a much coarser grid, which is what
 // the service sends where no lidar has been flown. Stretched heights run dead straight
 // between the coarse samples, and real ground on a slope never does. Level ground is left
-// out, so a lake does not count
+// out, so a lake does not count. Most of the block has to be like that: a block the edge of
+// a lidar survey crosses keeps its 1 m heights
 export function stretched(heights, size) {
   let sloping = 0;
   let straight = 0;
@@ -54,7 +55,7 @@ export function stretched(heights, size) {
       if (Math.abs(heights[k - 1] - 2 * heights[k] + heights[k + 1]) < 0.003) straight++;
     }
   }
-  return sloping > 500 && straight > 0.08 * sloping;
+  return sloping > 500 && straight > 0.3 * sloping;
 }
 
 // The n x n heights of tile z/x/y out of its block, and beyond(i, j) for the ground off the

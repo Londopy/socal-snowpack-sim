@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { terrainGeometry } from "./terrain.js";
 import { shape, stepsFor } from "./shape.js";
+import { toHalf } from "./ground.js";
 import { skyFor, TONES } from "./sky.js";
 import { vertex, fragment, skirtVertex, skirtFragment, skyVertex, skyFragment, sunHoursVertex, sunHoursFragment, LAYERS, OVERPRINTS } from "./shaders.js";
 
@@ -301,7 +302,7 @@ export class Scene {
 
   // a tile's slope, hillshade and height above `base`, n nodes across: see groundData
   groundTexture(data, n) {
-    const tex = new THREE.DataTexture(Uint16Array.from(data, THREE.DataUtils.toHalfFloat), n, n, THREE.RGBAFormat, THREE.HalfFloatType);
+    const tex = new THREE.DataTexture(toHalf(data), n, n, THREE.RGBAFormat, THREE.HalfFloatType);
     tex.magFilter = tex.minFilter = THREE.LinearFilter;
     tex.needsUpdate = true;
     return tex;
@@ -313,6 +314,7 @@ export class Scene {
   setFine(data, n, west, north, width) {
     this.fine?.dispose();
     this.fine = null;
+    this.uniforms.uFine.value = blank;
     this.uniforms.uFineBox.value.set(0, 0, 0, 1);
     if (!data) return;
     this.fine = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.FloatType);

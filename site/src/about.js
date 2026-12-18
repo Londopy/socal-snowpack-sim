@@ -18,9 +18,9 @@ and runs courses.</p>
   with a 1 m aerial photo and 1 m lidar shading. With <b>Sharper terrain</b> switched on, closing in further asks the USGS 3DEP
   elevation service for lidar heights down to 1 m, and USGS NAIP Plus for the air photo. The coarser ground shows at once and
   sharpens when the finer heights arrive; if USGS is slow or down the map stays as it was. Each block of ground is a megabyte
-  or so, so the switch is there for slow or metered connections, and your choice is kept on this device. Blocks you
-  have loaded are kept on the device too, so going back to a place costs nothing, and where no lidar has been flown the
-  1 m level is skipped, since it would only be coarser ground stretched. Peak views are true scale; the overview is stretched vertically so the ranges read, and eases back to true
+  or so, so the switch is there for slow or metered connections, and your choice is kept on this device. The blocks
+  you loaded most recently are kept on the device too, so going back to a place does not fetch them again, and where
+  no lidar has been flown the 1 m level is skipped, since it would only be coarser ground stretched. Peak views are true scale; the overview is stretched vertically so the ranges read, and eases back to true
   scale as you close in.</li>
   <li><b>Lidar hillshade:</b> in a peak view, the lidar hillshade rendered by the USGS 3DEP elevation service, which uses 1 m
   lidar wherever it has been flown; the painted relief borrows its fine detail. On the three-ranges map only the ground

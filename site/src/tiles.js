@@ -357,7 +357,11 @@ export class Tiles {
     for (const t of out) {
       t.drawnAt = this.now;
       const m = t.morphAt ? Math.min((this.now - t.morphAt) / MORPH_MS, 1) : 1;
-      if (m === 1) t.morphAt = 0;
+      if (m === 1) {
+        t.morphAt = 0;
+        // settled, so it no longer needs the tile it rose from
+        t.above = null;
+      }
       t.mesh.material.uniforms.uMorph.value = m * m * (3 - 2 * m);
       if (this.own(t) === this.layer && !t.tex.has(this.layer)) this.borrow(t);
     }
@@ -481,9 +485,11 @@ export class Tiles {
     t.above = up?.H ? up : null;
     const above = t.above && { H: up.H, ox: ((t.x & 1) * (N - 1)) / 2, oy: ((t.y & 1) * (N - 1)) / 2 };
     const step = t.size / (fine.n - 1);
-    const data = groundData(fine.at, fine.n, step, { ...groundSteps(stepsFor(cell).k * cell, step), pad, base: min });
+    // heights are kept as so far above or below the tile's middle, which half floats hold best
+    const base = (min + max) / 2;
+    const data = groundData(fine.at, fine.n, step, { ...groundSteps(stepsFor(cell).k * cell, step), pad, base });
     t.ground = this.scene.groundTexture(data, fine.n);
-    t.mesh = new THREE.Mesh(tileGeometry(H, t.rect, this.ground, beyond, above), this.scene.tileMaterial(cell, t.ground, fine.n, min));
+    t.mesh = new THREE.Mesh(tileGeometry(H, t.rect, this.ground, beyond, above), this.scene.tileMaterial(cell, t.ground, fine.n, base));
     // the shader stretches heights, so the bounds three keeps would cull tiles that are in view
     t.mesh.frustumCulled = false;
     t.mesh.visible = false;
@@ -574,13 +580,13 @@ export class Tiles {
     }
   }
 
-  // The air photo for a tile past the basemap's finest level, or null to fall back on the basemap
   // true while a tile whose air photo failed should hold off asking again: half a minute,
   // then twice as long after each further miss
   photoWait(t) {
     return t.photoFailedAt && this.now - t.photoFailedAt < Math.min(RETRY_MS * 2 ** (t.photoMisses - 1), RETRY_MAX_MS);
   }
 
+  // The air photo for a tile past the basemap's finest level, or null to fall back on the basemap
   async closeUp(t, signal) {
     if (this.photoWait(t)) return null;
     const ctl = new AbortController();

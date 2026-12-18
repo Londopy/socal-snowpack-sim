@@ -90,7 +90,7 @@ uniform sampler2D uHeights; // the sheet's own heights in metres, for cast shado
 uniform float uTop;         // the highest of them
 uniform bool uContours;
 uniform float uCell;        // metres between this mesh's height samples
-// A tile has its slope (r, g, as rise per metre east and south), a fine hillshade (b) and
+// A tile has its slope (r, g, as rise per metre east and south), its fine detail (b) and
 // its height (a) in a texture, read from uMask: the sheet keeps its mask there and a tile
 // its ground, and the shader only ever reads one of the two
 uniform bool uOwnGround;
@@ -241,13 +241,8 @@ float sunlight(vec2 uv, float h) {
   float close = 0.16 * uFineBox.z;
   float lit = 1.0;
   float past = 1.0;
-  for (int i = 1; i <= 24; i++) {
-    float t = reach * pow(float(i) / 24.0, 1.6);
-    float over = ground + uSun.y * t - texture2D(uHeights, uv + uSun.xz * t / size).r * uExag;
-    // dividing by the distance widens the soft edge the further the shadow is thrown
-    lit = min(lit, over / (t * 0.05));
-    if (t >= close) past = min(past, over / (t * 0.05));
-  }
+  // how far along the ray the tiles' heights were read; the sheet answers for the rest
+  float seen = 0.0;
   if (inside > 0.0) {
     float node = uFineBox.z / (uFineBox.w - 1.0);
     for (int i = 1; i <= 20; i++) {
@@ -257,12 +252,19 @@ float sunlight(vec2 uv, float h) {
       float g = texture2D(uFine, (p * (uFineBox.w - 1.0) + 0.5) / uFineBox.w).r;
       // no tile is drawn there
       if (g < -1000.0) continue;
+      seen = t;
       // a third of a node of slack, or the facets of the mesh would shade themselves
       past = min(past, ((h - g) * uExag + uSun.y * t + 0.3 * node) / (t * 0.05));
     }
-    lit = mix(lit, past, inside);
   }
-  return clamp(lit, 0.0, 1.0);
+  for (int i = 1; i <= 24; i++) {
+    float t = reach * pow(float(i) / 24.0, 1.6);
+    float over = ground + uSun.y * t - texture2D(uHeights, uv + uSun.xz * t / size).r * uExag;
+    // dividing by the distance widens the soft edge the further the shadow is thrown
+    lit = min(lit, over / (t * 0.05));
+    if (t > seen) past = min(past, over / (t * 0.05));
+  }
+  return clamp(mix(lit, past, inside), 0.0, 1.0);
 }
 
 void main() {
@@ -288,7 +290,7 @@ void main() {
   vec3 n = normalize(vNormal);
   // the mesh's normal is the coarser tile's; the tile's own slope takes over as it settles
   if (uOwnGround) n = normalize(mix(n, normalize(vec3(-own.r, 1.0 / uExag, -own.g)), uMorph));
-  // ground of a few metres a sample has a hillshade worth showing; 0.69 is flat ground's
+  // ground of a few metres a sample has detail worth showing; 0.69 is ground with none
   float fineShade = uOwnGround && uCell < 6.0 ? mix(0.69, own.b, uMorph) : -1.0;
   // n is the exaggerated normal, right for shading; slope classes need the true-scale one
   vec3 nt = normalize(vec3(n.x, n.y * uExag, n.z));
@@ -311,10 +313,12 @@ void main() {
   if (uLayer == 3) {
     // the lidar hillshade where a sheet or tile has one, else the same look from the terrain itself
     float g = 0.1 + 0.9 * pow(shade, 0.9);
-    if (uOwnTex || fineShade >= 0.0 || uHasTex) {
-      float raw = uOwnTex ? texture2D(uTileTex, tuv).r : fineShade >= 0.0 ? fineShade : texture2D(uTex, suv).r;
+    if (uOwnTex || uHasTex) {
+      float raw = uOwnTex ? texture2D(uTileTex, tuv).r : texture2D(uTex, suv).r;
       g = pow(clamp((raw - 0.28) / 0.66, 0.0, 1.0), 1.15);
     }
+    // a tile drawn under the sheet's coarser image adds the fine detail of its own ground
+    if (fineShade >= 0.0 && !uOwnTex) g = clamp(g * mix(1.0, fineShade * 1.45, 0.45), 0.0, 1.0);
     col = mix(srgb(vec3(0.17, 0.19, 0.26)), srgb(vec3(0.95, 0.95, 0.92)), g);
   } else if (uLayer == 0 || !(uHasTex || uOwnTex)) {
     vec3 base = ramp(vElev);
