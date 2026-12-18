@@ -38,6 +38,9 @@ what appears on its GitHub release page.
 - A preview image and description when the site's link is shared.
 - An embed view, `?embed` before the `#`, that shows only the map and its layer switches so another page can
   frame it. The Mt. Baldy closure routes page uses it.
+- The Mt. Baldy closure routes are drawn one by one, each in its colour with its number as on the
+  Mt. Baldy closure routes maps, and listed by name under the switches. They show on the three-ranges map too,
+  so the long ones can be followed from end to end.
 - The latitude, longitude and elevation under the mouse, shown on the map.
 - Page views are counted with GoatCounter, which sets no cookies. About says what is sent.
 - An Hours of sun layer: the hours of direct sun each slope would get on the date in view if the sky were clear.
