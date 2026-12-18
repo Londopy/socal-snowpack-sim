@@ -227,6 +227,12 @@ h2, legend {
 .paths .track .line { stroke: #ffd43b; stroke-width: 3; }
 .paths .backcountry .case { stroke: #f4f3ec; stroke-width: 5.5; }
 .paths .backcountry .line { stroke: #0b6477; stroke-width: 2.5; }
+.paths .route .case { stroke: #1d1c23; stroke-width: 5.5; stroke-opacity: 0.6; }
+.paths .route .line { stroke-width: 3.2; }
+.paths .badge { pointer-events: auto; cursor: help; }
+.paths .badge circle { stroke: #f4f3ec; stroke-width: 1.8; }
+.paths .badge text { fill: #fff; font: 600 12px var(--cond); text-anchor: middle; paint-order: stroke; stroke: rgba(29, 28, 35, 0.55); stroke-width: 2.2px; }
+.paths .badge.dark text { fill: #1d1c23; stroke: none; }
 .paths .dot { fill: #b23c25; stroke: #f4f3ec; stroke-width: 2; }
 .dropzone { position: absolute; inset: 10px; z-index: 5; margin: 0; display: grid; place-content: center; padding: 24px; border: 2px dashed #2b2a33; background: rgb(244 243 236 / 0.9); color: #2b2a33; font: 600 20px var(--cond); letter-spacing: 0.1em; text-transform: uppercase; text-align: center; pointer-events: none; }
 .frame.measuring #map { cursor: crosshair; }
@@ -554,7 +560,7 @@ legend { padding: 0; margin-bottom: 8px; }
 /* the map draws these the same in light and dark, so the samples keep the map's own colours */
 .k-road { height: 2px; background: #2b2a33; box-shadow: 0 0 0 1.5px #f4f1e6; }
 .k-trail { border-top: 3px dashed #b23c25; }
-.k-route { border-top: 3px dotted #c2189a; }
+.k-route { height: 4px; background: linear-gradient(90deg, #1f77ff 0 25%, #ff7f0e 0 50%, #00a651 0 75%, #e377c2 0); }
 .closure-key { margin: 8px 0 0; font-size: 12.5px; line-height: 1.4; color: var(--ink-2); }
 .closure-key i { display: inline-block; width: 22px; margin-right: 7px; vertical-align: -1px; }
 .k-closure { height: 9px; border: 1.5px solid #d7261e; background: repeating-linear-gradient(45deg, #d7261e 0 1.5px, transparent 1.5px 5px); }
@@ -580,7 +586,11 @@ legend { padding: 0; margin-bottom: 8px; }
 .route-note ul { margin: 6px 0; padding-left: 16px; }
 .route-note li + li { margin-top: 5px; }
 .route-note p { margin: 0; color: var(--ink-2); }
-.route-note i { display: inline-block; width: 22px; vertical-align: middle; }
+.route-list { list-style: none; margin: 8px 0 12px; padding: 0 0 11px; border-bottom: 1px solid var(--rule); }
+.route-list li { position: relative; padding-left: 26px; }
+.route-list li + li { margin-top: 4px; }
+.route-list i { position: absolute; left: 0; top: 0; width: 19px; height: 19px; border-radius: 50%; color: #fff; font: 600 11.5px/19px var(--cond); text-align: center; text-shadow: 0 0 2px rgba(29, 28, 35, 0.8); }
+.route-list i.dark { color: #1d1c23; text-shadow: none; }
 
 .roses h2 { margin-bottom: 8px; }
 .rose-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; }

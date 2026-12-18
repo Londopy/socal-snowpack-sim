@@ -21,7 +21,7 @@ and runs courses.</p>
   lidar wherever it has been flown; the painted relief borrows its fine detail. On the three-ranges map only the ground
   round Mt. Baldy has a lidar image, so elsewhere the same grey shading is worked out from the terrain on screen.</li>
   <li><b>Satellite and topo:</b> USGS National Map imagery and topo basemaps, loaded live.</li>
-  <li><b>Routes</b> (on the Mt. Baldy sheet): approaches that stay outside the Mt. Baldy area closure. Forest Order
+  <li><b>Routes</b> (on the Mt. Baldy sheet and the three-ranges map): the 11 approaches that stay outside the Mt. Baldy area closure, each in its own colour with its number. The list under the switches names them, and so does pointing at a number on the map. Forest Order
   05-01-26-16 closes the area from Dec 21, 2026 through Jan 20, 2027. An earlier order, 05-01-26-15, ran from Dec 1,
   2026 until the Forest Service ended it on Dec 7. Until the order runs out, a Closed area switch hatches the
   approximate closed area, and a notice at the top of the page gives the dates until it is dismissed. The routes come from the
