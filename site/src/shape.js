@@ -6,11 +6,14 @@ const LIGHT = [-0.5, 0.70711, -0.5];
 const DIRS = Array.from({ length: 6 }, (_, d) => [Math.cos((d * Math.PI) / 3), Math.sin((d * Math.PI) / 3)]);
 const REACH = [1, 2, 4, 8];
 
-// How many cells either side the fine and broad normals are read, for cells `cell` metres
-// wide. Cells under 6 m carry lidar speckle, which a normal read one cell either side picks up
+// For cells `cell` metres wide: k, the cells in a step of about 4 m, which slope and enclosure
+// are read in so that 1 m ground gives the same answers as 4 m ground; and how many cells
+// either side the fine and broad normals are read. Cells under 6 m carry lidar speckle, which
+// a normal read one cell either side picks up
 export function stepsFor(cell) {
+  const k = Math.max(1, Math.round(4 / cell));
   const fine = cell < 6 ? 2 : 1;
-  return { k: 1, fine, broad: 4 * fine };
+  return { k, fine, broad: 4 * Math.max(k, fine) };
 }
 
 // For rows j0 to j1 of a height grid, two numbers per sample into `out`: relief, the light a
