@@ -1086,7 +1086,9 @@ function updateMarkers() {
     const r = $(id).getBoundingClientRect();
     if (r.width) boxes.push({ x0: r.left - frame.left, x1: r.right - frame.left, y0: r.top - frame.top, y1: r.bottom - frame.top });
   }
-  const dayTop = $("dayline").parentElement.offsetTop;
+  // the embed view has no day line, and names may then run to the foot of the frame
+  const dayline = $("dayline").parentElement;
+  const dayTop = dayline.offsetParent ? dayline.offsetTop : frame.height;
   const inside = (r) => r.x0 >= 2 && r.x1 <= frame.width - 2 && r.y0 >= 2 && r.y1 <= dayTop - 2;
   const overlaps = (r, from) => boxes.some((b, i) => i >= from && r.x0 < b.x1 && r.x1 > b.x0 && r.y0 < b.y1 && r.y1 > b.y0);
   const hit = (r) => !inside(r) || overlaps(r, 0);
