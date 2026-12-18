@@ -1131,15 +1131,33 @@ function updateMarkers() {
 }
 
 const NICE = [50, 100, 200, 250, 500, 1000, 2000, 2500, 5000, 10000, 20000, 25000, 50000];
-// The order that closed the Mt. Baldy area was written to run to 30 April 2027; the Forest
-// Service ended it on 7 December 2026. The switch for hatching the closed area went with it
-const CLOSURE_ENDS = new Date(2026, 11, 7);
-// The area can be closed again at short notice, so the notice at the top says it is open and
-// to keep watch. It stays until it is dismissed, or the season the order was written for is over
+// Forest Order 05-01-26-16 closes the Mt. Baldy area from 21 December 2026 through 20 January 2027.
+// The switch for hatching the closed area is offered until the order runs out
+const CLOSURE_STARTS = new Date(2026, 11, 21);
+const CLOSURE_ENDS = new Date(2027, 0, 21);
+// The area can be closed again at short notice, so once the order is over the notice says it is
+// open and to keep watch. It stays until it is dismissed, or the winter is over
 const WATCH_ENDS = new Date(2027, 4, 1);
 
+function closureNotice(now) {
+  if (now < CLOSURE_STARTS) {
+    return ["Mt. Baldy closes on Dec 21.",
+      "Forest Order 05-01-26-16 closes the area, on trail and off, from Dec 21, 2026 through Jan 20, 2027. The dates can change."];
+  }
+  if (now < CLOSURE_ENDS) {
+    return ["Mt. Baldy is closed through Jan 20, 2027.",
+      "Forest Order 05-01-26-16 closes the area, on trail and off. The Forest Service can end it early or extend it."];
+  }
+  return ["Mt. Baldy is open again.",
+    "The closure order ran out on Jan 20, 2027, but the Forest Service can close the area again when the weather turns."];
+}
+
 function buildClosure() {
-  const key = "baldy-open-watch-hidden";
+  // named for the order, so a notice dismissed under an earlier one comes back
+  const key = "baldy-order-16-hidden";
+  const [head, text] = closureNotice(Date.now());
+  $("closure-head").textContent = head;
+  $("closure-text").textContent = text;
   let dismissed = false;
   try {
     dismissed = localStorage.getItem(key) === "1";

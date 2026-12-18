@@ -67,6 +67,9 @@ what appears on its GitHub release page.
 
 ### Changed
 
+- The Mt. Baldy notice, the Closed area switch and the route notes follow Forest Order 05-01-26-16, which closes
+  the area from December 21, 2026 through January 20, 2027. The notice says when the closure starts, then that the
+  area is closed, then that it is open again, and comes back for anyone who dismissed the earlier one.
 - Avalanche problems and freeze-thaw are drawn as colour washes on the slopes instead of stripes, dots and rings,
   which stayed fixed to the screen while the map moved. Storm slab is violet, so it no longer looks like a shaded
   slope, and the four problem colours pass a colour-blind check. Pointing at a slope names the problem or

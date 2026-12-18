@@ -43,7 +43,7 @@ switch the map, and play a dry, typical or big simulated winter day by day.
   </tr>
 </table>
 
-- **Map layers:** painted relief, USGS satellite, USGS topo, 3DEP lidar hillshade, slope angle, aspect, with optional trails and roads, and on the Mt. Baldy sheet the routes that stayed outside its December 2026 closure.
+- **Map layers:** painted relief, USGS satellite, USGS topo, 3DEP lidar hillshade, slope angle, aspect, with optional trails and roads, and on the Mt. Baldy sheet the routes that stay outside its area closure (Dec 21, 2026 to Jan 20, 2027).
 - **Search:** type a name to go to a peak, another named summit, a trailhead, a campsite or the like.
 - **Measure:** click points on the map for the distance, climb and steepest ground along the line, with an elevation profile.
 - **Your own track:** drop a GPX file on the map to see your track against slope angle or hours of sun. It is read in the browser and never uploaded.
