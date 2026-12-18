@@ -7,7 +7,9 @@ export const OVERPRINTS = ["off", "all", "storm", "wind", "wet", "persistent", "
 
 export const vertex = /* glsl */ `
 uniform float uExag;
+attribute vec2 shape;
 varying vec3 vNormal;
+varying vec2 vShape;
 varying vec2 vUv;
 varying float vElev;
 varying float vDist;
@@ -15,6 +17,7 @@ varying vec2 vXZ;
 
 void main() {
   vUv = uv;
+  vShape = shape;
   vElev = position.y;
   vec3 p = vec3(position.x, position.y * uExag, position.z);
   vec4 world = modelMatrix * vec4(p, 1.0);
@@ -83,6 +86,7 @@ uniform sampler2D uHeights; // the sheet's own heights in metres, for cast shado
 uniform float uTop;         // the highest of them
 
 varying vec3 vNormal;
+varying vec2 vShape;        // relief and enclosure, see shape.js
 varying vec2 vUv;
 varying float vElev;
 varying float vDist;
@@ -210,7 +214,8 @@ void main() {
     float detail = 1.0;
     if (uOwnTex) detail = mix(1.0, texture2D(uTileTex, vUv).r * 1.45, 0.45);
     else if (uHasLidar) detail = mix(1.0, texture2D(uLidar, suv).r * 1.45, 0.45);
-    col = mix(shadow, warm, 0.2 + 0.8 * lit) * detail * tone;
+    // closed-in ground loses light, not colour, so it goes no darker than the shadow colour
+    col = mix(shadow, warm, (0.2 + 0.8 * lit) * max(1.0 - 1.6 * vShape.y, 0.0)) * detail * tone;
   } else {
     vec3 t = uOwnTex ? texture2D(uTileTex, vUv).rgb : texture2D(uTex, suv).rgb;
     col = t * (0.72 + 0.42 * lit) * tone;

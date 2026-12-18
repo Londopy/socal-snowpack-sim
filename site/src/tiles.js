@@ -1,5 +1,6 @@
 import * as THREE from "three";
-import { loadImage, pixels } from "./terrain.js";
+import { heightAt, loadImage, pixels } from "./terrain.js";
+import { shape, stepsFor } from "./shape.js";
 import { stitch } from "./imagery.js";
 
 const WORLD = 2 * Math.PI * 6378137;
@@ -103,13 +104,22 @@ function heightGrid(px) {
 }
 
 // the grid plus a skirt hanging off each edge, which hides the small steps between
-// neighbouring tiles and between levels of detail
-function tileGeometry(H, [x0, z0, x1, z1]) {
+// neighbouring tiles and between levels of detail. ground(x, z) is the sheet's height there,
+// which stands in beyond the tile's edge when the shape of the ground near it is worked out
+function tileGeometry(H, [x0, z0, x1, z1], ground) {
   const count = N * N + 4 * N;
   const pos = new Float32Array(count * 3);
   const nor = new Float32Array(count * 3);
   const dx = (x1 - x0) / (N - 1);
   const dz = (z1 - z0) / (N - 1);
+  // shifted to meet the tile at its edge, since the sheet's heights are coarser than the tile's
+  const beyond = (i, j) => {
+    const ci = Math.min(Math.max(i, 0), N - 1);
+    const cj = Math.min(Math.max(j, 0), N - 1);
+    return ground(x0 + i * dx, z0 + j * dz) + H[cj * N + ci] - ground(x0 + ci * dx, z0 + cj * dz);
+  };
+  const shp = new Float32Array(count * 2);
+  shape({ H, w: N, h: N, dx, dz, beyond }, stepsFor(dx), shp);
   for (let j = 0; j < N; j++) {
     const ju = Math.max(j - 1, 0);
     const jd = Math.min(j + 1, N - 1);
@@ -136,12 +146,14 @@ function tileGeometry(H, [x0, z0, x1, z1]) {
       pos[s + 1] = pos[v * 3 + 1] - drop;
       pos[s + 2] = pos[v * 3 + 2];
       nor.copyWithin(s, v * 3, v * 3 + 3);
+      shp.copyWithin((N * N + e * N + k) * 2, v * 2, v * 2 + 2);
     });
   });
   const geo = new THREE.BufferGeometry();
   geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
   geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
   geo.setAttribute("uv", new THREE.BufferAttribute(GRID_UV, 2));
+  geo.setAttribute("shape", new THREE.BufferAttribute(shp, 2));
   geo.setIndex(new THREE.BufferAttribute(GRID_INDEX, 1));
   return geo;
 }
@@ -158,6 +170,7 @@ export class Tiles {
     this.report = report;
     this.baked = baked;
     this.half = [place.width / 2, place.depth / 2];
+    this.ground = (x, z) => heightAt(place.dem, x / place.width + 0.5, z / place.depth + 0.5);
     this.group = new THREE.Group();
     scene.scene.add(this.group);
     this.tiles = new Map();
@@ -335,7 +348,7 @@ export class Tiles {
       if (this.disposed || this.tiles.get(t.key) !== t) return;
       const { H, min, max } = heightGrid(pixels(img));
       Object.assign(t, { H, min, max });
-      t.mesh = new THREE.Mesh(tileGeometry(H, t.rect), this.scene.tileMaterial());
+      t.mesh = new THREE.Mesh(tileGeometry(H, t.rect, this.ground), this.scene.tileMaterial());
       // the shader stretches heights, so the bounds three keeps would cull tiles that are in view
       t.mesh.frustumCulled = false;
       t.mesh.visible = false;

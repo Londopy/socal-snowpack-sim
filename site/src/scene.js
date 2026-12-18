@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { terrainGeometry } from "./terrain.js";
+import { shape, stepsFor } from "./shape.js";
 import { vertex, fragment, skirtVertex, skirtFragment, sunHoursVertex, sunHoursFragment, LAYERS, OVERPRINTS } from "./shaders.js";
 
 const SUN_AZ = THREE.MathUtils.degToRad(315);
@@ -173,9 +174,33 @@ export class Scene {
     this.mesh = new THREE.Mesh(terrainGeometry(dem, widthM, depthM), this.material);
     this.skirt = new THREE.Mesh(skirtGeometry(dem, widthM, depthM), this.skirtMaterial);
     this.scene.add(this.mesh, this.skirt);
+    this.shapeSheet(dem, widthM, depthM);
     this.extent = Math.max(widthM, depthM);
     this.controls.maxDistance = this.extent * 3.5;
     this.controls.minDistance = this.extent * 0.04;
+  }
+
+  // The sheet's shape takes about a second for a million heights, so it is worked out a few
+  // rows at a time and shown when whole. A sheet come back to has its own already
+  shapeSheet(dem, widthM, depthM) {
+    const attr = this.mesh.geometry.attributes.shape;
+    const show = () => {
+      attr.array.set(dem.shape);
+      attr.needsUpdate = true;
+    };
+    if (dem.shape) return show();
+    const grid = { H: dem.heights, w: dem.width, h: dem.height, dx: widthM / (dem.width - 1), dz: depthM / (dem.height - 1) };
+    const steps = stepsFor(grid.dx);
+    const out = new Float32Array(attr.array.length);
+    let row = 0;
+    const work = () => {
+      const until = performance.now() + 8;
+      for (; row < grid.h && performance.now() < until; row += 4) shape(grid, steps, out, row, Math.min(row + 4, grid.h));
+      if (row < grid.h) return setTimeout(work);
+      dem.shape = out;
+      if (this.mesh.geometry.attributes.shape === attr) show();
+    };
+    work();
   }
 
   setTexture(tex) {
