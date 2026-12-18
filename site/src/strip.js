@@ -80,6 +80,8 @@ export class Strip {
     const w = this.winter;
     const W = this.el.clientWidth;
     const H = this.el.clientHeight;
+    // hidden in the embed view; there is nothing to draw until it has a size
+    if (!H) return;
     this.pad = 0;
     this.el.innerHTML = "";
     const svg = el("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" }, this.el);
