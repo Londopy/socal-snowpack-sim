@@ -47,7 +47,7 @@ switch the map, and play a dry, typical or big simulated winter day by day.
 - **Search:** type a name to go to a peak, another named summit, a trailhead, a campsite or the like.
 - **Measure:** click points on the map for the distance, climb and steepest ground along the line, with an elevation profile.
 - **Your own track:** drop a GPX file on the map to see your track against slope angle or hours of sun. It is read in the browser and never uploaded.
-- **Free roaming:** zoom into any map and the terrain sharpens to about 8 m as you go, and to about 4 m with a 1 m aerial photo around Mt. Baldy. Tab to the map and it works from the keyboard too.
+- **Free roaming:** zoom into any map and the terrain sharpens to about 8 m as you go, and to about 4 m with a 1 m aerial photo around Mt. Baldy. Closer still it loads 1 m lidar heights and the air photo live from USGS, unless you switch Sharper terrain off. Tab to the map and it works from the keyboard too.
 - **Sun and shadows:** a day clock lights the terrain from the real sun and casts the ridges' shadows, with sunrise, sunset and the sun's path. An Hours of sun layer adds up the direct sun each slope would get that day under a clear sky.
 - **Backcountry ski runs:** nine named runs, from Baldy Bowl to Snow Creek, each drawn as the fall line from its top with links to where the name comes from. Computed lines, not tracks.
 - **Recorded avalanches:** slides with a published account, placed on the map with a link to each source. Real events, kept apart from the simulation.
@@ -373,7 +373,8 @@ weather. Before anything like that is shown to the public it needs, at minimum:
 - Viewer: lidar hillshade from the USGS 3DEP elevation service, satellite and topo from the
   USGS National Map (public domain); built with three.js and Vite (MIT) and set in Barlow
   (SIL Open Font License).
-- Aerial photo around Mt. Baldy: USGS NAIP Plus (USDA NAIP and USGS high-resolution
+- Viewer close in: 1 m lidar heights from the USGS 3DEP elevation service, loaded live.
+- Aerial photo around Mt. Baldy and close in elsewhere: USGS NAIP Plus (USDA NAIP and USGS high-resolution
   orthoimagery; public domain).
 - Ski runs and lifts, the Palm Springs tramway, and trailheads, campsites and the like: (c)
   [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), Open Database License.

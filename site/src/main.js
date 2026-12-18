@@ -219,6 +219,16 @@ function buildControls() {
     scene.setSnow(state.snow);
     writeHash();
   });
+  $("sharp").checked = sharp;
+  $("sharp").addEventListener("change", (e) => {
+    sharp = e.target.checked;
+    try {
+      localStorage.setItem("sharp", sharp ? "1" : "0");
+    } catch {
+      // private browsing: the choice lasts for this visit
+    }
+    tiles?.setSharp(sharp);
+  });
   $("contours").addEventListener("change", (e) => {
     state.contours = e.target.checked;
     scene.setContours(state.contours);
@@ -1333,10 +1343,20 @@ function updateScale() {
 
 let tiles = null;
 let baked;
+let sharp = sharpChoice();
 let tileErrorAt = -Infinity;
 let tileNote = "";
 // true once the camera has been moved off the overview by hand or by a link
 let roamed = false;
+
+// kept on this device and out of the link, since it is about data use, not the view
+function sharpChoice() {
+  try {
+    return localStorage.getItem("sharp") !== "0";
+  } catch {
+    return true;
+  }
+}
 
 // err is null when a load that failed earlier has gone through
 function tileReport(kind, err) {
@@ -1464,7 +1484,7 @@ function showCoords(e) {
 // day's value for the slope's aspect and height, problems only on 30-50 degree ground
 function overprintUnder(hit) {
   if (state.over === "off" || hit.h < BAND0_M) return null;
-  // one cell of whichever mesh is drawn here, so the slope is the one the shader shades
+  // the step whichever mesh is drawn here reads its slope over, so the slope is the one the shader shades
   const e = tiles?.cellAt(hit.x, hit.z) ?? current.width / (current.dem.width - 1);
   const dx = (groundAt(hit.x + e, hit.z) - groundAt(hit.x - e, hit.z)) / (2 * e);
   const dz = (groundAt(hit.x, hit.z + e) - groundAt(hit.x, hit.z - e)) / (2 * e);
@@ -1556,7 +1576,7 @@ async function showPlace(place, cam) {
   if (region) scene.controls.minDistance = 400;
   // the close-ups are already finer than any tile
   if (place.kind !== "detail") {
-    tiles = new Tiles(scene, place, tileReport, baked);
+    tiles = new Tiles(scene, place, tileReport, baked, sharp);
     tiles.changed = () => {
       liftMarkers();
       retraceSoon();
