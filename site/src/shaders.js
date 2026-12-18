@@ -124,6 +124,12 @@ vec4 grid(sampler2D t, float aspect, float elev) {
   return mix(lo, hi, fb);
 }
 
+// steep ground is drawn darker, so cliffs and chute walls stand out: none of it under 25
+// degrees, all of steep from 55
+float steepTone(float slope, float steep) {
+  return 1.0 - steep * smoothstep(25.0, 55.0, slope);
+}
+
 float lines(vec2 p, vec2 dir, float spacing, float width) {
   float d = abs(fract(dot(p, dir) / spacing) - 0.5) * spacing;
   return 1.0 - smoothstep(width * 0.5 - 0.6, width * 0.5 + 0.6, d);
@@ -186,6 +192,8 @@ void main() {
   float shade = clamp(dot(n, uSun), 0.0, 1.0) * sun;
   float lit = pow(shade, 0.85);
   vec3 shadow = srgb(vec3(0.31, 0.37, 0.53));
+  // with the sun down steep ground is only a little darker, so the night relief stays readable
+  float tone = steepTone(slope, uClock ? mix(0.08, 0.22, uDaylight) : 0.22);
   vec3 col;
 
   if (uLayer == 3) {
@@ -202,10 +210,10 @@ void main() {
     float detail = 1.0;
     if (uOwnTex) detail = mix(1.0, texture2D(uTileTex, vUv).r * 1.45, 0.45);
     else if (uHasLidar) detail = mix(1.0, texture2D(uLidar, suv).r * 1.45, 0.45);
-    col = mix(shadow, warm, 0.2 + 0.8 * lit) * detail;
+    col = mix(shadow, warm, 0.2 + 0.8 * lit) * detail * tone;
   } else {
     vec3 t = uOwnTex ? texture2D(uTileTex, vUv).rgb : texture2D(uTex, suv).rgb;
-    col = t * (0.72 + 0.42 * lit);
+    col = t * (0.72 + 0.42 * lit) * tone;
   }
 
   if (uLayer == 4) {
