@@ -80,6 +80,15 @@ what appears on its GitHub release page.
 
 - Steep ground is drawn a little darker, and on the painted relief gully floors and other closed-in ground get less
   light, so cliffs, ribs and gullies read more clearly.
+- Slope and light are worked out for each pixel from the heights instead of across the mesh's facets, so slope
+  classes have cleaner edges, and ground of a few metres a sample or finer carries its own hillshade on the
+  relief and lidar layers. Contour lines follow a smooth surface through the heights.
+- With the day clock on, shadows near the middle of the view are cast by the ground on screen, not only by the
+  coarser sheet under it.
+- Finer ground rises out of the ground it replaces over a third of a second instead of snapping in. Not with
+  reduced motion.
+- Sharper terrain keeps the USGS blocks it has loaded on the device, skips the 1 m level where no lidar has been
+  flown, and asks again for an air photo that failed while its tile is still in view.
 - The satellite photo is shaded by the shape of the ground under it instead of by a fixed north-west light, which
   had darkened whole faces such as Baldy Bowl.
 - Problem and freeze-thaw washes are a touch lighter in the sun and a touch bluer in shade, still within their legend colours.

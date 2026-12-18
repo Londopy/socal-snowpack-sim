@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { terrainGeometry } from "./terrain.js";
 import { shape, stepsFor } from "./shape.js";
+import { toHalf } from "./ground.js";
 import { skyFor, TONES } from "./sky.js";
 import { vertex, fragment, skirtVertex, skirtFragment, skyVertex, skyFragment, sunHoursVertex, sunHoursFragment, LAYERS, OVERPRINTS } from "./shaders.js";
 
@@ -104,6 +105,11 @@ export class Scene {
       uTop: { value: 0 },
       uContours: { value: true },
       uCell: { value: 1 },
+      uOwnGround: { value: false },
+      uGround: { value: new THREE.Vector2(1, 0) },
+      uMorph: { value: 1 },
+      uFine: { value: blank },
+      uFineBox: { value: new THREE.Vector4(0, 0, 0, 1) },
     };
     this.fogMin = 0;
     this.mapSun = sun;
@@ -285,6 +291,7 @@ export class Scene {
   }
 
   // hide the sheet wherever the mask says detail tiles are drawn; null puts it all back
+  // the sheet only: a tile's material has its ground in this slot
   setMask(tex, scale, offset) {
     this.uniforms.uMasked.value = Boolean(tex);
     this.uniforms.uMask.value = tex || blank;
@@ -293,13 +300,42 @@ export class Scene {
     this.uniforms.uMaskOffset.value.fromArray(offset);
   }
 
-  // a detail tile shares every uniform with the sheet except its own basemap and lines, and
-  // the metres between its height samples
-  tileMaterial(cell) {
+  // a tile's slope, hillshade and height above `base`, n nodes across: see groundData
+  groundTexture(data, n) {
+    const tex = new THREE.DataTexture(toHalf(data), n, n, THREE.RGBAFormat, THREE.HalfFloatType);
+    tex.magFilter = tex.minFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  // The tiles' heights round the middle of the view, n nodes across and `width` metres from
+  // (west, north), for the shadows they cast; null for none. Without the extension that lets
+  // full floats blend, each shadow edge steps by a node, since half floats are too coarse here
+  setFine(data, n, west, north, width) {
+    this.fine?.dispose();
+    this.fine = null;
+    this.uniforms.uFine.value = blank;
+    this.uniforms.uFineBox.value.set(0, 0, 0, 1);
+    if (!data) return;
+    this.fine = new THREE.DataTexture(data, n, n, THREE.RedFormat, THREE.FloatType);
+    this.fine.magFilter = this.fine.minFilter = this.renderer.extensions.has("OES_texture_float_linear") ? THREE.LinearFilter : THREE.NearestFilter;
+    this.fine.needsUpdate = true;
+    this.uniforms.uFine.value = this.fine;
+    this.uniforms.uFineBox.value.set(west, north, width, n);
+  }
+
+  // a detail tile shares every uniform with the sheet except its own basemap, lines and
+  // ground, and the metres between its height samples. Its ground goes where the sheet has
+  // its mask: the shader reads one or the other, and there are only so many samplers
+  tileMaterial(cell, ground, n, base) {
     const uniforms = {
       ...this.uniforms,
       uTile: { value: true },
       uCell: { value: cell },
+      uMask: { value: ground },
+      uOwnGround: { value: true },
+      uGround: { value: new THREE.Vector2(n, base) },
+      uMorph: { value: 1 },
       uOwnTex: { value: false },
       uOwnLines: { value: false },
       uTileTex: { value: blank },

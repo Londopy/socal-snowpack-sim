@@ -7,7 +7,10 @@ export const OVERPRINTS = ["off", "all", "storm", "wind", "wet", "persistent", "
 
 export const vertex = /* glsl */ `
 uniform float uExag;
+uniform float uMorph;
 attribute vec2 shape;
+// the height of the coarser tile this one takes over from; the normal is that surface's too
+attribute float fromY;
 varying vec3 vNormal;
 varying vec2 vShape;
 varying vec2 vUv;
@@ -18,8 +21,8 @@ varying vec2 vXZ;
 void main() {
   vUv = uv;
   vShape = shape;
-  vElev = position.y;
-  vec3 p = vec3(position.x, position.y * uExag, position.z);
+  vElev = mix(fromY, position.y, uMorph);
+  vec3 p = vec3(position.x, vElev * uExag, position.z);
   vec4 world = modelMatrix * vec4(p, 1.0);
   vXZ = world.xz;
   vNormal = normalize(vec3(normal.x, normal.y / uExag, normal.z));
@@ -87,6 +90,14 @@ uniform sampler2D uHeights; // the sheet's own heights in metres, for cast shado
 uniform float uTop;         // the highest of them
 uniform bool uContours;
 uniform float uCell;        // metres between this mesh's height samples
+// A tile has its slope (r, g, as rise per metre east and south), its fine detail (b) and
+// its height (a) in a texture, read from uMask: the sheet keeps its mask there and a tile
+// its ground, and the shader only ever reads one of the two
+uniform bool uOwnGround;
+uniform vec2 uGround;       // nodes across that texture, and the height its heights are above
+uniform float uMorph;       // 0 as a tile takes over from the coarser one above, 1 once settled
+uniform sampler2D uFine;    // heights of the tiles round the middle of the view, for shadows
+uniform vec4 uFineBox;      // its west and north edges, its width in metres and in nodes; no width for none
 
 varying vec3 vNormal;
 varying vec2 vShape;        // relief and enclosure, see shape.js
@@ -194,8 +205,30 @@ float texelsPerPixel(vec2 uv, ivec2 size) {
   return max(min(length(dFdx(t)), length(dFdy(t))), 0.001);
 }
 
+// A tile's height here from its ground texture, as a smooth surface through the samples
+// and not the flat facets between them, so contour lines curve where the mesh would kink.
+// A cubic B-spline, taken as four blended reads
+float smoothHeight(vec2 uv) {
+  vec2 p = uv * (uGround.x - 1.0);
+  vec2 i = floor(p);
+  vec2 f = p - i;
+  vec2 w0 = (1.0 - f) * (1.0 - f) * (1.0 - f) / 6.0;
+  vec2 w1 = (3.0 * f * f * f - 6.0 * f * f + 4.0) / 6.0;
+  vec2 w3 = f * f * f / 6.0;
+  vec2 w2 = 1.0 - w0 - w1 - w3;
+  vec2 a = (i - 0.5 + w1 / (w0 + w1)) / uGround.x;
+  vec2 b = (i + 1.5 + w3 / (w2 + w3)) / uGround.x;
+  vec2 left = vec2(texture2D(uMask, vec2(a.x, a.y)).a, texture2D(uMask, vec2(a.x, b.y)).a);
+  vec2 right = vec2(texture2D(uMask, vec2(b.x, a.y)).a, texture2D(uMask, vec2(b.x, b.y)).a);
+  vec2 across = mix(right, left, w0.x + w1.x);
+  return mix(across.y, across.x, w0.y + w1.y);
+}
+
 // How much direct sun reaches a point: march toward the sun over the sheet's height grid.
-// Shadows come from the sheet's terrain, not the finer tiles, so the ray starts on it too
+// The sheet is coarse, so the ray starts on it too. Round the middle of the view the first
+// stretch of the ray is checked against the tiles' own heights instead, which is where a
+// chute wall or a ridge a few metres high casts its shadow; that fades out toward the edge
+// of the ground those heights cover
 float sunlight(vec2 uv, float h) {
   if (uSun.y < 0.02) return 0.0;
   vec2 size = uSheet.zw - uSheet.xy;
@@ -203,14 +236,35 @@ float sunlight(vec2 uv, float h) {
   float reach = min((uTop * uExag - ground) / uSun.y, 0.25 * max(size.x, size.y));
   // a tile can stand a little above anything on the sheet, and nothing can shade it there
   if (reach <= 0.0) return 1.0;
+  vec2 f = uFineBox.z > 0.0 ? (vXZ - uFineBox.xy) / uFineBox.z : vec2(-1.0);
+  float inside = smoothstep(0.02, 0.12, min(min(f.x, f.y), min(1.0 - f.x, 1.0 - f.y)));
+  float close = 0.16 * uFineBox.z;
   float lit = 1.0;
+  float past = 1.0;
+  // how far along the ray the tiles' heights were read; the sheet answers for the rest
+  float seen = 0.0;
+  if (inside > 0.0) {
+    float node = uFineBox.z / (uFineBox.w - 1.0);
+    for (int i = 1; i <= 20; i++) {
+      float t = close * pow(float(i) / 20.0, 1.6);
+      vec2 p = f + uSun.xz * t / uFineBox.z;
+      if (p.x < 0.0 || p.y < 0.0 || p.x > 1.0 || p.y > 1.0) break;
+      float g = texture2D(uFine, (p * (uFineBox.w - 1.0) + 0.5) / uFineBox.w).r;
+      // no tile is drawn there
+      if (g < -1000.0) continue;
+      seen = t;
+      // a third of a node of slack, or the facets of the mesh would shade themselves
+      past = min(past, ((h - g) * uExag + uSun.y * t + 0.3 * node) / (t * 0.05));
+    }
+  }
   for (int i = 1; i <= 24; i++) {
     float t = reach * pow(float(i) / 24.0, 1.6);
     float over = ground + uSun.y * t - texture2D(uHeights, uv + uSun.xz * t / size).r * uExag;
     // dividing by the distance widens the soft edge the further the shadow is thrown
     lit = min(lit, over / (t * 0.05));
+    if (t > seen) past = min(past, over / (t * 0.05));
   }
-  return clamp(lit, 0.0, 1.0);
+  return clamp(mix(lit, past, inside), 0.0, 1.0);
 }
 
 void main() {
@@ -221,13 +275,23 @@ void main() {
   float perPixel = texelsPerPixel(uOwnLines ? vUv : suv, uOwnLines ? textureSize(uTileLines, 0) : textureSize(uLines, 0));
   float skiPerPixel = texelsPerPixel(uOwnSki ? vUv : suv, uOwnSki ? textureSize(uTileSki, 0) : textureSize(uSki, 0));
   float closurePerPixel = texelsPerPixel(uOwnClosure ? vUv : suv, uOwnClosure ? textureSize(uTileClosure, 0) : textureSize(uClosure, 0));
-  float line = contour(vElev);
+  vec4 own = vec4(0.0);
+  float high = vElev;
+  if (uOwnGround) {
+    own = texture2D(uMask, (vUv * (uGround.x - 1.0) + 0.5) / uGround.x);
+    high = mix(vElev, uGround.y + smoothHeight(vUv), uMorph);
+  }
+  float line = contour(high);
   if (uTile) {
     if (vXZ.x < uSheet.x || vXZ.y < uSheet.y || vXZ.x > uSheet.z || vXZ.y > uSheet.w) discard;
   } else if (uMasked && texture2D(uMask, vUv * uMaskScale + uMaskOffset).r > 0.5) {
     discard;
   }
   vec3 n = normalize(vNormal);
+  // the mesh's normal is the coarser tile's; the tile's own slope takes over as it settles
+  if (uOwnGround) n = normalize(mix(n, normalize(vec3(-own.r, 1.0 / uExag, -own.g)), uMorph));
+  // ground of a few metres a sample has detail worth showing; 0.69 is ground with none
+  float fineShade = uOwnGround && uCell < 6.0 ? mix(0.69, own.b, uMorph) : -1.0;
   // n is the exaggerated normal, right for shading; slope classes need the true-scale one
   vec3 nt = normalize(vec3(n.x, n.y * uExag, n.z));
   float slope = degrees(acos(clamp(nt.y, -1.0, 1.0)));
@@ -253,12 +317,15 @@ void main() {
       float raw = uOwnTex ? texture2D(uTileTex, tuv).r : texture2D(uTex, suv).r;
       g = pow(clamp((raw - 0.28) / 0.66, 0.0, 1.0), 1.15);
     }
+    // a tile drawn under the sheet's coarser image adds the fine detail of its own ground
+    if (fineShade >= 0.0 && !uOwnTex) g = clamp(g * mix(1.0, fineShade * 1.45, 0.45), 0.0, 1.0);
     col = mix(srgb(vec3(0.17, 0.19, 0.26)), srgb(vec3(0.95, 0.95, 0.92)), g);
   } else if (uLayer == 0 || !(uHasTex || uOwnTex)) {
     vec3 base = ramp(vElev);
     vec3 warm = mix(base, srgb(vec3(0.96, 0.88, 0.62)), smoothstep(0.62, 1.0, shade) * 0.4);
     float detail = 1.0;
     if (uOwnTex) detail = mix(1.0, texture2D(uTileTex, tuv).r * 1.45, 0.45);
+    else if (fineShade >= 0.0) detail = mix(1.0, fineShade * 1.45, 0.45);
     else if (uHasLidar) detail = mix(1.0, texture2D(uLidar, suv).r * 1.45, 0.45);
     // closed-in ground loses light, not colour, so it goes no darker than the shadow colour
     col = mix(shadow, warm, (0.2 + 0.8 * lit) * max(1.0 - 1.6 * closed, 0.0)) * detail * tone;
