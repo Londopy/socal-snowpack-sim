@@ -84,6 +84,8 @@ uniform vec4 uSheet;        // west, north, east and south edges of the sheet
 uniform sampler2D uSunHours; // hours of direct sun over the day, as a share of fourteen
 uniform sampler2D uHeights; // the sheet's own heights in metres, for cast shadows
 uniform float uTop;         // the highest of them
+uniform bool uContours;
+uniform float uCell;        // metres between this mesh's height samples
 
 varying vec3 vNormal;
 varying vec2 vShape;        // relief and enclosure, see shape.js
@@ -134,6 +136,23 @@ float steepTone(float slope, float steep) {
   return 1.0 - steep * smoothstep(25.0, 55.0, slope);
 }
 
+// How much of a contour line covers the pixel: a line every 40 ft one pixel wide and every
+// 200 ft two. Each fades out before its lines crowd, the 40 ft ones from 13 pixels apart to 5
+// and the 200 ft ones from 20 to 10, so zooming out or tilting thins them instead of filling in
+float contour(float h) {
+  float feet = h * 3.28084;
+  // feet per pixel along the slope; fwidth would make lines across the diagonal wider
+  float across = length(vec2(dFdx(feet), dFdy(feet))) * uPixelRatio;
+  // flat ground has no line, and at a line's own height would divide 0 by 0. Nothing is drawn
+  // under 20 ft, which keeps the sea clear
+  if (across == 0.0 || feet < 20.0) return 0.0;
+  float thin = clamp(1.0 - abs(fract(feet / 40.0 + 0.5) - 0.5) * 40.0 / across, 0.0, 1.0);
+  float thick = clamp(1.5 - abs(fract(feet / 200.0 + 0.5) - 0.5) * 200.0 / across, 0.0, 1.0);
+  // heights 150 to 300 m apart are too coarse to carry a 40 ft step on gentle ground
+  float near = 1.0 - smoothstep(150.0, 300.0, uCell);
+  return near * max(thin * smoothstep(5.0, 13.0, 40.0 / across), thick * smoothstep(10.0, 20.0, 200.0 / across));
+}
+
 float lines(vec2 p, vec2 dir, float spacing, float width) {
   float d = abs(fract(dot(p, dir) / spacing) - 0.5) * spacing;
   return 1.0 - smoothstep(width * 0.5 - 0.6, width * 0.5 + 0.6, d);
@@ -182,6 +201,7 @@ void main() {
   float perPixel = texelsPerPixel(uOwnLines ? vUv : suv, uOwnLines ? textureSize(uTileLines, 0) : textureSize(uLines, 0));
   float skiPerPixel = texelsPerPixel(uOwnSki ? vUv : suv, uOwnSki ? textureSize(uTileSki, 0) : textureSize(uSki, 0));
   float closurePerPixel = texelsPerPixel(uOwnClosure ? vUv : suv, uOwnClosure ? textureSize(uTileClosure, 0) : textureSize(uClosure, 0));
+  float line = contour(vElev);
   if (uTile) {
     if (vXZ.x < uSheet.x || vXZ.y < uSheet.y || vXZ.x > uSheet.z || vXZ.y > uSheet.w) discard;
   } else if (uMasked && texture2D(uMask, vUv * uMaskScale + uMaskOffset).r > 0.5) {
@@ -316,6 +336,19 @@ void main() {
     float lo = BAND0 + uHighlight.y * BANDW;
     bool inside = da < 22.5 && vElev >= lo && vElev < lo + BANDW && slope >= 25.0;
     col = inside ? mix(col, srgb(vec3(0.76, 0.27, 0.18)), 0.55) : mix(col, vec3(dot(col, vec3(0.33))), 0.35);
+  }
+
+  // the topo map has contours of its own
+  if (uContours && uLayer != 2) {
+    float dusk = uClock ? mix(0.5, 1.0, uDaylight) : 1.0;
+    if (uLayer == 1) {
+      // near-white over the photo, where brown is lost, and mixed as the screen shows it:
+      // in linear light a white line at this strength comes out nearly solid
+      vec3 shown = pow(col, vec3(1.0 / 2.2));
+      col = pow(mix(shown, vec3(0.96, 0.95, 0.9) * dusk, line * 0.4), vec3(2.2));
+    } else {
+      col = mix(col, srgb(vec3(0.36, 0.22, 0.12)) * dusk, line * (uLayer == 3 ? 0.45 : 0.55));
+    }
   }
 
   vec3 ln = uOwnLines ? texture2D(uTileLines, vUv).rgb : texture2D(uLines, suv).rgb;

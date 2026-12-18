@@ -348,7 +348,7 @@ export class Tiles {
       if (this.disposed || this.tiles.get(t.key) !== t) return;
       const { H, min, max } = heightGrid(pixels(img));
       Object.assign(t, { H, min, max });
-      t.mesh = new THREE.Mesh(tileGeometry(H, t.rect, this.ground), this.scene.tileMaterial());
+      t.mesh = new THREE.Mesh(tileGeometry(H, t.rect, this.ground), this.scene.tileMaterial(t.size / (N - 1)));
       // the shader stretches heights, so the bounds three keeps would cull tiles that are in view
       t.mesh.frustumCulled = false;
       t.mesh.visible = false;

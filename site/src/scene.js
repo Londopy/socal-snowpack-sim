@@ -100,6 +100,8 @@ export class Scene {
       uSunHours: { value: noLines },
       uHeights: { value: blank },
       uTop: { value: 0 },
+      uContours: { value: true },
+      uCell: { value: 1 },
     };
     this.fogMin = 0;
     this.mapSun = sun;
@@ -170,6 +172,7 @@ export class Scene {
     this.heights.needsUpdate = true;
     this.uniforms.uHeights.value = this.heights;
     this.uniforms.uTop.value = dem.max;
+    this.uniforms.uCell.value = widthM / (dem.width - 1);
     this.sheet = { width: widthM, depth: depthM, cols: dem.width, rows: dem.height };
     this.mesh = new THREE.Mesh(terrainGeometry(dem, widthM, depthM), this.material);
     this.skirt = new THREE.Mesh(skirtGeometry(dem, widthM, depthM), this.skirtMaterial);
@@ -239,11 +242,13 @@ export class Scene {
     this.uniforms.uMaskOffset.value.fromArray(offset);
   }
 
-  // a detail tile shares every uniform with the sheet except its own basemap and lines
-  tileMaterial() {
+  // a detail tile shares every uniform with the sheet except its own basemap and lines, and
+  // the metres between its height samples
+  tileMaterial(cell) {
     const uniforms = {
       ...this.uniforms,
       uTile: { value: true },
+      uCell: { value: cell },
       uOwnTex: { value: false },
       uOwnLines: { value: false },
       uTileTex: { value: blank },
@@ -291,6 +296,10 @@ export class Scene {
 
   setOverprint(name) {
     this.uniforms.uOverprint.value = OVERPRINTS.indexOf(name);
+  }
+
+  setContours(on) {
+    this.uniforms.uContours.value = on;
   }
 
   setSnow(on) {
