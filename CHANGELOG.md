@@ -25,6 +25,9 @@ what appears on its GitHub release page.
 - Clicking a problem's row in the peak sidebar, or its name under a rose, goes to its next day.
 - The three-ranges map can be explored freely: drag to move, zoom toward the pointer, and the terrain,
   satellite and topo sharpen to about 8 m wherever you look. The link keeps your place.
+- Sharper terrain: close in, the map loads USGS 3DEP lidar heights down to 1 m and the USGS NAIP Plus air photo,
+  live. The coarser ground stays until they arrive, and for good if USGS does not answer. A switch turns it
+  off, since each block of ground is a megabyte or so.
 - Optional trails and roads on every map, from the USGS National Map.
 - Buttons on the map to turn it north up, look straight down or tilt, and zoom.
 - The day clock casts the terrain's shadows, and works with every overprint, not only freeze-thaw.
