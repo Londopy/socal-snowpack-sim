@@ -74,8 +74,7 @@ export class Scene {
       uTileTex: { value: blank },
       uTileLines: { value: noLines },
       uLines: { value: noLines },
-      uShow: { value: new THREE.Vector3(0, 0, 0) },
-      uRoute: { value: new THREE.Color("#c2189a") },
+      uShow: { value: new THREE.Vector2(0, 0) },
       uRoad: { value: new THREE.Color("#2b2a33") },
       uTrail: { value: new THREE.Color("#b23c25") },
       uCase: { value: new THREE.Color("#f4f1e6") },
@@ -202,8 +201,8 @@ export class Scene {
     this.uniforms.uShowClosure.value = on;
   }
 
-  showLines(roads, trails, routes) {
-    this.uniforms.uShow.value.set(roads ? 1 : 0, trails ? 1 : 0, routes ? 1 : 0);
+  showLines(roads, trails) {
+    this.uniforms.uShow.value.set(roads ? 1 : 0, trails ? 1 : 0);
   }
 
   // hide the sheet wherever the mask says detail tiles are drawn; null puts it all back

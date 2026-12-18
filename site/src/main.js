@@ -96,7 +96,7 @@ function readHash() {
   state.backcountry = h.get("b") === "1";
   // the routes exist to stay outside the closed area, so a link with them on shows it too
   // unless it says otherwise
-  state.closure = h.has("z") ? h.get("z") === "1" : state.routes && state.peak === "baldy";
+  state.closure = h.has("z") ? h.get("z") === "1" : routesOn();
   const cam = (h.get("c") || "").split("_");
   if (cam.length === 5 && cam.every((v) => v !== "" && Number.isFinite(Number(v)))) state.cam = cam.map(Number);
   if (["bowl", "flow"].includes(h.get("v"))) state.view = h.get("v");
@@ -270,7 +270,7 @@ function syncControls() {
   $("roads").checked = state.roads;
   $("trails").checked = state.trails;
   $("routes").checked = state.routes;
-  $("routes-toggle").hidden = state.peak !== "baldy";
+  $("routes-toggle").hidden = Boolean(state.peak) && state.peak !== "baldy";
   $("route-note").hidden = !routesOn();
   $("ski").checked = state.ski;
   $("summits").checked = state.summits;
@@ -533,10 +533,10 @@ function drawTram() {
   paths.set("tram", tram ? trace([tram.line], groundFor).samples : null);
 }
 
-// the canvases of lines the map can drape: roads, trails and routes in one, ski runs in
-// another and the closed area in a third
+// the canvases of lines the map can drape: roads and trails in one, ski runs in another and
+// the closed area in a third
 const OVERLAYS = {
-  lines: { files: ["lines.json", "routes.json"], style: MAP_LINES, what: "the trails, roads and routes" },
+  lines: { files: ["lines.json"], style: MAP_LINES, what: "the trails and roads" },
   ski: { files: ["ski.json"], style: SKI_LINES, what: "the ski runs" },
   closure: { files: ["routes.json"], style: CLOSURE_LINES, what: "the closure area" },
 };
@@ -556,9 +556,39 @@ function drape(name) {
   tiles?.setOverlay(name, OVERLAYS[name].lines);
 }
 
-// the routes all start from Mt. Baldy's closure, so they only show on its own sheet and close-ups
+// The routes all start from Mt. Baldy's closure. Its own sheet holds their upper ends and the
+// three-ranges map holds all of them; on another peak's sheet they would be stray ends
 function routesOn() {
-  return state.routes && state.peak === "baldy";
+  return state.routes && (!state.peak || state.peak === "baldy");
+}
+
+// the numbered routes round the closure, once their switch has been on
+let closureRoutes = null;
+
+// each route in its own colour with its number on it, laid on whatever ground is in view
+// a colour light enough that white figures on it are hard to read
+function pale(hex) {
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b > 140;
+}
+
+function drawRoutes() {
+  for (const r of closureRoutes || []) {
+    const look = { colour: r.colour, badge: r.num, title: `${r.num}. ${r.name}`, dark: pale(r.colour), hide: true, dash: /schematic|gray area/.test(r.name) ? "1 7" : null };
+    paths.set(`route r${r.num}`, routesOn() ? trace(r.lines, groundFor).samples : null, false, look);
+  }
+}
+
+function listRoutes() {
+  $("route-list").replaceChildren(...closureRoutes.map((r) => {
+    const li = document.createElement("li");
+    const swatch = document.createElement("i");
+    swatch.style.background = r.colour;
+    swatch.classList.toggle("dark", pale(r.colour));
+    swatch.textContent = r.num;
+    li.append(swatch, r.name);
+    return li;
+  }));
 }
 
 // The closed area is hatched while its switch in the legend is on. Never once the order has run out
@@ -568,7 +598,7 @@ function closureOn() {
 
 // an overlay's files are only fetched the first time one of its switches is turned on
 async function setLines() {
-  scene.showLines(state.roads, state.trails, routesOn());
+  scene.showLines(state.roads, state.trails);
   scene.showSki(state.ski);
   scene.showClosure(closureOn());
   writeHash();
@@ -576,7 +606,7 @@ async function setLines() {
   const place = current;
   // the switches work before the first sheet has loaded, when there is nothing to drape
   if (!place) return;
-  const wanted = { lines: state.roads || state.trails || routesOn(), ski: state.ski, closure: closureOn() };
+  const wanted = { lines: state.roads || state.trails, ski: state.ski, closure: closureOn() };
   for (const [name, o] of Object.entries(OVERLAYS)) {
     if (!wanted[name]) continue;
     try {
@@ -592,8 +622,19 @@ async function setLines() {
     }
     if (place === current) drape(name);
   }
+  if (routesOn() && !closureRoutes) {
+    try {
+      closureRoutes = (await (lineFiles["routes.json"] ||= getJSON("routes.json"))).routes;
+      listRoutes();
+    } catch (err) {
+      delete lineFiles["routes.json"];
+      status(`Couldn't load the routes (${err.message}).`, true);
+    }
+  }
+  if (place !== current) return;
+  drawRoutes();
   // the ski area names come and go with their switch
-  if (place === current) placeMarkers();
+  placeMarkers();
 }
 
 const LAYER_SOURCE = { imagery: "USGS satellite imagery", topo: "the USGS topo map", lidar: "the 3DEP lidar hillshade" };
@@ -1473,6 +1514,7 @@ function retraceSoon() {
     measure.retrace();
     track.retrace();
     drawRuns();
+    drawRoutes();
   }, 400);
 }
 
@@ -1518,6 +1560,7 @@ async function showPlace(place, cam) {
   measure.retrace();
   track.retrace();
   drawRuns();
+  drawRoutes();
   for (const name in EXTRAS) if (state[name] && !EXTRAS[name].kinds) showExtras(name);
   showExag(place.exag);
   scene.setOverlay("lines", null);
@@ -2288,6 +2331,7 @@ async function boot() {
   buildViewButtons();
   buildMapKeys();
   paths = new PathLayer($("paths"));
+  paths.behind = (s) => behindGround(current.dem, current.width, current.depth, scene.uniforms.uExag.value, scene.camera.position, { x: s.x, y: s.h, z: s.z });
   measure = buildMeasure({
     $,
     map: scene.canvas,

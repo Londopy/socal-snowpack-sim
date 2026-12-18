@@ -55,9 +55,8 @@ uniform bool uOwnTex;
 uniform bool uOwnLines;
 uniform sampler2D uTileTex;
 uniform sampler2D uTileLines;
-uniform sampler2D uLines;   // how near the closest road (r), trail (g) and route (b) is, see lines.js
-uniform vec3 uShow;         // roads, trails, routes
-uniform vec3 uRoute;
+uniform sampler2D uLines;   // how near the closest road (r) and trail (g) is, see lines.js
+uniform vec2 uShow;         // roads, trails
 uniform bool uOwnSki;
 uniform sampler2D uTileSki;
 uniform sampler2D uSki;     // how near the closest easy (r), intermediate (g) and advanced (b) run is
@@ -303,7 +302,6 @@ void main() {
   col = mix(col, uRoad, stroke(ln.r, 0.9, perPixel) * uShow.x);
   col = mix(col, uCase, stroke(ln.g, 2.4, perPixel) * uShow.y * 0.6);
   col = mix(col, uTrail, stroke(ln.g, 1.5, perPixel) * uShow.y);
-  col = mix(col, uRoute, stroke(ln.b, 1.3, perPixel) * uShow.z);
 
   if (uShowSki) {
     vec3 sk = uOwnSki ? texture2D(uTileSki, vUv).rgb : texture2D(uSki, suv).rgb;

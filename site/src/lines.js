@@ -13,14 +13,12 @@ export const REACH_PX = 6;
 const STEPS = 6;
 
 // The channel each class goes in, and its dash pattern in canvas pixels.
-// Roads are in red, trails in green, routes in blue
+// Roads are in red, trails in green
 export const MAP_LINES = {
   highway: { channel: "#f00" },
   road: { channel: "#f00" },
   track: { channel: "#f00", dash: [5, 3] },
   trail: { channel: "#0f0", dash: [4, 2.5] },
-  // short marks well apart, so a route never reads as a trail
-  route: { channel: "#00f", dash: [2.5, 5] },
 };
 
 // A closed area: its outline in green like any line, and its inside filled solid in red

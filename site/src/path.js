@@ -122,22 +122,41 @@ export class PathLayer {
     this.svg = svg;
     this.paths = new Map();
     this.mark = el("circle", { class: "dot", r: 5, visibility: "hidden" });
-    svg.append(this.mark);
+    // badges sit over every line, so that one line cannot run across another's number
+    this.badges = el("g");
+    svg.append(this.badges, this.mark);
     this.view = "";
   }
 
-  // show `samples` as the line called `name`, or take it away with null
-  set(name, samples, corners = false) {
+  // show `samples` as the line called `name`, or take it away with null. `look` can give the
+  // line a colour, a dash pattern, a badge to carry halfway along with a title to show when it is pointed at (`dark` for dark figures on a pale colour), and `hide` to leave out
+  // the stretches that `behind` says are out of sight
+  set(name, samples, corners = false, look = {}) {
     let p = this.paths.get(name);
     if (!samples?.length) {
       p?.g.remove();
+      p?.badge?.remove();
       this.paths.delete(name);
       return;
     }
     if (!p) {
       p = { g: el("g", { class: name }), casing: el("path", { class: "case" }), line: el("path", { class: "line" }), dots: el("g") };
       p.g.append(p.casing, p.line, p.dots);
-      this.svg.insertBefore(p.g, this.mark);
+      if (look.colour) p.line.style.stroke = look.colour;
+      if (look.dash) p.casing.style.strokeDasharray = p.line.style.strokeDasharray = look.dash;
+      if (look.badge) {
+        p.badge = el("g", { class: look.dark ? "badge dark" : "badge" });
+        const disc = el("circle", { r: 9.5 });
+        disc.style.fill = look.colour;
+        const text = el("text", { dy: "0.36em" });
+        text.textContent = look.badge;
+        const title = el("title");
+        title.textContent = look.title;
+        p.badge.append(title, disc, text);
+        this.badges.append(p.badge);
+      }
+      p.hide = look.hide;
+      this.svg.insertBefore(p.g, this.badges);
       this.paths.set(name, p);
     }
     p.samples = thin(samples, 1500, corners);
@@ -164,22 +183,48 @@ export class PathLayer {
     const view = `${cam.position.toArray()} ${cam.quaternion.toArray()} ${cam.aspect} ${scene.uniforms.uExag.value} ${scene.canvas.clientWidth}x${scene.canvas.clientHeight}`;
     if (view === this.view) return;
     this.view = view;
+    // where badges already sit, so that two lines that run together do not stack theirs
+    const badges = [];
+    const w = scene.canvas.clientWidth;
+    const h = scene.canvas.clientHeight;
     for (const p of this.paths.values()) {
       let d = "";
       let pen = false;
       p.dots.textContent = "";
-      for (const s of p.samples) {
+      const seen = [];
+      let hidden = false;
+      p.samples.forEach((s, i) => {
         const at = scene.project(s.x, s.h, s.z);
-        if (!at.front) {
+        // every fourth sample is tested against the ground and its neighbours follow it
+        if (p.hide && at.front && (i % 4 === 0 || s.start)) hidden = this.behind?.(s);
+        if (!at.front || (p.hide && hidden)) {
           pen = false;
-          continue;
+          return;
         }
         d += `${pen && !s.start ? "L" : "M"}${at.x.toFixed(1)} ${at.y.toFixed(1)}`;
         pen = true;
+        if (p.badge && at.x > 0 && at.x < w && at.y > 0 && at.y < h) seen.push(at);
         if (p.corners && s.corner) p.dots.append(el("circle", { cx: at.x.toFixed(1), cy: at.y.toFixed(1), r: 4.5 }));
-      }
+      });
       p.casing.setAttribute("d", d);
       p.line.setAttribute("d", d);
+      if (p.badge) {
+        // the badge rides on the middle of what shows of the line, or as near it as leaves
+        // the other badges clear
+        const mid = (seen.length - 1) / 2;
+        const order = seen.map((at, i) => ({ at, off: Math.abs(i - mid) })).sort((a, b) => a.off - b.off).map((s) => s.at);
+        const clear = (at) => badges.every((b) => Math.hypot(b.x - at.x, b.y - at.y) > 24);
+        // zoomed far out, a line shorter than its badge goes without one
+        const xs = seen.map((at) => at.x);
+        const ys = seen.map((at) => at.y);
+        const long = seen.length && Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys)) > 30;
+        const badge = long && (order.find(clear) || order[0]);
+        p.badge.setAttribute("visibility", badge ? "visible" : "hidden");
+        if (badge) {
+          badges.push(badge);
+          p.badge.setAttribute("transform", `translate(${badge.x.toFixed(1)} ${badge.y.toFixed(1)})`);
+        }
+      }
     }
     this.dot(this.at);
   }
