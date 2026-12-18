@@ -857,6 +857,18 @@ table.peaks tbody tr:hover { background: var(--red-soft); }
   .marker.minor { font-size: 11px; }
 }
 
+/* framed in another page: the map and its layer switches, without the simulator round them */
+.embed .notice, .embed .title, .embed .index, .embed .strip, .embed .tabs, .embed .skip, .embed .dayline,
+.embed .roses, .embed .facts, .embed .sheet-note, .embed #legend-body > fieldset:has(#overprints) { display: none; }
+.embed .sheet { grid-template-columns: minmax(0, 1fr) 286px; grid-template-rows: minmax(0, 1fr); grid-template-areas: "frame legend"; }
+.embed .legend { padding: 10px 16px 16px; }
+@media (max-width: 860px) {
+  .embed .sheet { min-height: 0; }
+  .embed .frame { height: 68dvh; margin: 0; }
+  .embed .legend { padding: 10px 12px 16px; }
+  .embed .scale, .embed .exag { bottom: 12px; }
+}
+
 @media (prefers-reduced-motion: no-preference) {
   .tools button, .play, .opt .sw { transition: background-color 0.15s ease-out, color 0.15s ease-out; }
 }

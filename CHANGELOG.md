@@ -36,6 +36,8 @@ what appears on its GitHub release page.
 - A notice about the Mt. Baldy area closure (Forest Order 05-01-26-15). The Forest Service ended the order on
   December 7, 2026, so the notice is yellow and says the area is open again and can close again.
 - A preview image and description when the site's link is shared.
+- An embed view, `?embed` before the `#`, that shows only the map and its layer switches so another page can
+  frame it. The Mt. Baldy closure routes page uses it.
 - The latitude, longitude and elevation under the mouse, shown on the map.
 - Page views are counted with GoatCounter, which sets no cookies. About says what is sent.
 - An Hours of sun layer: the hours of direct sun each slope would get on the date in view if the sky were clear.
