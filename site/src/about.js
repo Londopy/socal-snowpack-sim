@@ -15,7 +15,10 @@ and runs courses.</p>
   <li><b>Terrain:</b> USGS 3DEP elevation from the AWS Terrain Tiles, about 8 m per pixel around each peak (shown at about 14 m)
   and about 130 m for the range overview. Zoom in on any map and it loads the same elevation tiles live, down to
   about 8 m. Around Mt. Baldy and Baldy Bowl a finer level is built into the site: USGS lidar terrain drawn at about 4 m,
-  with a 1 m aerial photo and 1 m lidar shading. Peak views are true scale; the overview is stretched vertically so the ranges read, and eases back to true
+  with a 1 m aerial photo and 1 m lidar shading. With <b>Sharper terrain</b> switched on, closing in further asks the USGS 3DEP
+  elevation service for lidar heights down to 1 m, and USGS NAIP Plus for the air photo. The coarser ground shows at once and
+  sharpens when the finer heights arrive; if USGS is slow or down the map stays as it was. Each block of ground is a megabyte
+  or so, so the switch is there for slow or metered connections, and your choice is kept on this device. Peak views are true scale; the overview is stretched vertically so the ranges read, and eases back to true
   scale as you close in.</li>
   <li><b>Lidar hillshade:</b> in a peak view, the lidar hillshade rendered by the USGS 3DEP elevation service, which uses 1 m
   lidar wherever it has been flown; the painted relief borrows its fine detail. On the three-ranges map only the ground
@@ -153,7 +156,7 @@ here, the page title and your screen width.</p>
 <ul>
   <li>Elevation: Terrain Tiles on AWS Open Data, built from USGS 3DEP. Lidar hillshade, imagery and topo: USGS The National
   Map. US Government works, public domain.</li>
-  <li>Aerial photo around Mt. Baldy: USGS NAIP Plus, which is USDA NAIP and USGS high-resolution orthoimagery. Public
+  <li>Aerial photo around Mt. Baldy and close in elsewhere: USGS NAIP Plus, which is USDA NAIP and USGS high-resolution orthoimagery. Public
   domain.</li>
   <li>Ski runs and lifts, the tramway, and trailheads, campsites and the like: &copy;
   <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a>, under the Open Database License.

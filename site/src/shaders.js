@@ -57,6 +57,7 @@ uniform bool uTile;         // a detail tile drawn over the sheet
 uniform bool uOwnTex;
 uniform bool uOwnLines;
 uniform sampler2D uTileTex;
+uniform vec4 uTexPart; // the part of uTileTex this tile shows: offset, then size
 uniform sampler2D uTileLines;
 uniform sampler2D uLines;   // how near the closest road (r) and trail (g) is, see lines.js
 uniform vec2 uShow;         // roads, trails
@@ -215,6 +216,7 @@ float sunlight(vec2 uv, float h) {
 void main() {
   // a tile keeps to the sheet, and borrows the sheet's basemap and lines until its own arrive
   vec2 suv = uTile ? (vXZ - uSheet.xy) / (uSheet.zw - uSheet.xy) : vUv;
+  vec2 tuv = vUv * uTexPart.zw + uTexPart.xy;
   // derivatives have to be taken before a discard
   float perPixel = texelsPerPixel(uOwnLines ? vUv : suv, uOwnLines ? textureSize(uTileLines, 0) : textureSize(uLines, 0));
   float skiPerPixel = texelsPerPixel(uOwnSki ? vUv : suv, uOwnSki ? textureSize(uTileSki, 0) : textureSize(uSki, 0));
@@ -248,7 +250,7 @@ void main() {
     // the lidar hillshade where a sheet or tile has one, else the same look from the terrain itself
     float g = 0.1 + 0.9 * pow(shade, 0.9);
     if (uOwnTex || uHasTex) {
-      float raw = uOwnTex ? texture2D(uTileTex, vUv).r : texture2D(uTex, suv).r;
+      float raw = uOwnTex ? texture2D(uTileTex, tuv).r : texture2D(uTex, suv).r;
       g = pow(clamp((raw - 0.28) / 0.66, 0.0, 1.0), 1.15);
     }
     col = mix(srgb(vec3(0.17, 0.19, 0.26)), srgb(vec3(0.95, 0.95, 0.92)), g);
@@ -256,12 +258,12 @@ void main() {
     vec3 base = ramp(vElev);
     vec3 warm = mix(base, srgb(vec3(0.96, 0.88, 0.62)), smoothstep(0.62, 1.0, shade) * 0.4);
     float detail = 1.0;
-    if (uOwnTex) detail = mix(1.0, texture2D(uTileTex, vUv).r * 1.45, 0.45);
+    if (uOwnTex) detail = mix(1.0, texture2D(uTileTex, tuv).r * 1.45, 0.45);
     else if (uHasLidar) detail = mix(1.0, texture2D(uLidar, suv).r * 1.45, 0.45);
     // closed-in ground loses light, not colour, so it goes no darker than the shadow colour
     col = mix(shadow, warm, (0.2 + 0.8 * lit) * max(1.0 - 1.6 * closed, 0.0)) * detail * tone;
   } else {
-    vec3 t = uOwnTex ? texture2D(uTileTex, vUv).rgb : texture2D(uTex, suv).rgb;
+    vec3 t = uOwnTex ? texture2D(uTileTex, tuv).rgb : texture2D(uTex, suv).rgb;
     if (uLayer == 1) {
       // The photo has its own light in it, so a second one would only darken whole faces. It
       // is shaded by the ground's shape instead: lighter and darker where the fine shape

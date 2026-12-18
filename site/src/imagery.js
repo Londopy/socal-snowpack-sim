@@ -42,3 +42,20 @@ export async function stitch(kind, bbox, zoom, width, height, signal) {
   if (failed.length === results.length) throw failed[0].reason;
   return { canvas, missing: failed.length, total: results.length };
 }
+
+const NAIP = "https://imagery.nationalmap.gov/arcgis/rest/services/USGSNAIPPlus/ImageServer/exportImage";
+
+// The air photo itself for a bbox, finer than the tiled basemap goes. Cubic convolution, since
+// close in the photo is stretched past its own pixels
+export function closeUp(bbox, px, signal) {
+  const q = new URLSearchParams({
+    bbox: bbox.join(","),
+    bboxSR: "3857",
+    imageSR: "3857",
+    size: `${px},${px}`,
+    format: "jpg",
+    interpolation: "RSP_CubicConvolution",
+    f: "image",
+  });
+  return loadImage(`${NAIP}?${q}`, signal);
+}

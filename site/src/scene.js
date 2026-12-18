@@ -74,6 +74,7 @@ export class Scene {
       uOwnTex: { value: false },
       uOwnLines: { value: false },
       uTileTex: { value: blank },
+      uTexPart: { value: new THREE.Vector4(0, 0, 1, 1) },
       uTileLines: { value: noLines },
       uLines: { value: noLines },
       uShow: { value: new THREE.Vector2(0, 0) },
@@ -302,6 +303,7 @@ export class Scene {
       uOwnTex: { value: false },
       uOwnLines: { value: false },
       uTileTex: { value: blank },
+      uTexPart: { value: new THREE.Vector4(0, 0, 1, 1) },
       uTileLines: { value: noLines },
       uOwnSki: { value: false },
       uTileSki: { value: noLines },
@@ -311,8 +313,10 @@ export class Scene {
     return new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms, side: THREE.DoubleSide });
   }
 
-  setTileTexture(material, tex) {
+  // part is [x, y, size] of the texture to show, for a tile showing a piece of a coarser tile's
+  setTileTexture(material, tex, [x, y, size] = [0, 0, 1]) {
     material.uniforms.uTileTex.value = tex || blank;
+    material.uniforms.uTexPart.value.set(x, y, size, size);
     material.uniforms.uOwnTex.value = Boolean(tex);
   }
 
