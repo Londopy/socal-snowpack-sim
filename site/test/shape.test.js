@@ -55,3 +55,11 @@ test("fine cells read their fine normal two cells either side", () => {
   assert.deepEqual(stepsFor(4), { k: 1, fine: 2, broad: 8 });
   assert.deepEqual(stepsFor(8), { k: 1, fine: 1, broad: 4 });
 });
+
+test("a few rows at a time gives the same as one pass", () => {
+  const g = grid(30, 30, 8, (x, z) => 1500 + 40 * Math.sin(x / 31) * Math.cos(z / 23));
+  const whole = shapeOf(g);
+  const parts = new Float32Array(whole.length);
+  for (let j = 0; j < g.h; j += 4) shape(g, stepsFor(g.dx), parts, j, Math.min(j + 4, g.h));
+  assert.deepEqual(parts, whole);
+});

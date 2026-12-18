@@ -244,7 +244,9 @@ export class Scene {
     const steps = stepsFor(grid.dx);
     const out = new Float32Array(attr.array.length);
     let row = 0;
+    const job = (this.shaping = (this.shaping || 0) + 1);
     const work = () => {
+      if (job !== this.shaping) return;
       const until = performance.now() + 8;
       for (; row < grid.h && performance.now() < until; row += 4) shape(grid, steps, out, row, Math.min(row + 4, grid.h));
       if (row < grid.h) return setTimeout(work);

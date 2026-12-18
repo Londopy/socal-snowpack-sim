@@ -236,6 +236,12 @@ void main() {
   vec3 shadow = srgb(vec3(0.31, 0.37, 0.53));
   // with the sun down steep ground is only a little darker, so the night relief stays readable
   float tone = steepTone(slope, uClock ? mix(0.08, 0.22, uDaylight) : 0.22);
+  float closed = vShape.y;
+  // the slope, aspect and sun colours go over the relief as it was, so they match their legends
+  if (uLayer >= 4) {
+    tone = 1.0;
+    closed = 0.0;
+  }
   vec3 col;
 
   if (uLayer == 3) {
@@ -253,7 +259,7 @@ void main() {
     if (uOwnTex) detail = mix(1.0, texture2D(uTileTex, vUv).r * 1.45, 0.45);
     else if (uHasLidar) detail = mix(1.0, texture2D(uLidar, suv).r * 1.45, 0.45);
     // closed-in ground loses light, not colour, so it goes no darker than the shadow colour
-    col = mix(shadow, warm, (0.2 + 0.8 * lit) * max(1.0 - 1.6 * vShape.y, 0.0)) * detail * tone;
+    col = mix(shadow, warm, (0.2 + 0.8 * lit) * max(1.0 - 1.6 * closed, 0.0)) * detail * tone;
   } else {
     vec3 t = uOwnTex ? texture2D(uTileTex, vUv).rgb : texture2D(uTex, suv).rgb;
     if (uLayer == 1) {
