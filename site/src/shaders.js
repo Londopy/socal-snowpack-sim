@@ -218,7 +218,15 @@ void main() {
     col = mix(shadow, warm, (0.2 + 0.8 * lit) * max(1.0 - 1.6 * vShape.y, 0.0)) * detail * tone;
   } else {
     vec3 t = uOwnTex ? texture2D(uTileTex, vUv).rgb : texture2D(uTex, suv).rgb;
-    col = t * (0.72 + 0.42 * lit) * tone;
+    if (uLayer == 1) {
+      // The photo has its own light in it, so a second one would only darken whole faces. It
+      // is shaded by the ground's shape instead: lighter and darker where the fine shape
+      // leaves the broad one, darker where steep or closed in. The clock's sun still falls on it
+      float form = 2.0 * clamp(0.5 + vShape.x, 0.0, 1.0) * tone * (1.0 - 0.6 * vShape.y);
+      col = t * form * (uClock ? 0.72 + 0.42 * lit : 1.0);
+    } else {
+      col = t * mix(0.85, 1.0, 0.2 + 0.8 * lit);
+    }
   }
 
   if (uLayer == 4) {
