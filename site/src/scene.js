@@ -76,6 +76,9 @@ export class Scene {
       uOwnLines: { value: false },
       uTileTex: { value: blank },
       uTexPart: { value: new THREE.Vector4(0, 0, 1, 1) },
+      uFromTex: { value: blank },
+      uFromPart: { value: new THREE.Vector4(0, 0, 1, 1) },
+      uTexFade: { value: 1 },
       uTileLines: { value: noLines },
       uLines: { value: noLines },
       uShow: { value: new THREE.Vector2(0, 0) },
@@ -106,7 +109,7 @@ export class Scene {
       uContours: { value: true },
       uCell: { value: 1 },
       uOwnGround: { value: false },
-      uGround: { value: new THREE.Vector2(1, 0) },
+      uGround: { value: new THREE.Vector3(1, 0, 1) },
       uMorph: { value: 1 },
       uFine: { value: blank },
       uFineBox: { value: new THREE.Vector4(0, 0, 0, 1) },
@@ -300,7 +303,7 @@ export class Scene {
     this.uniforms.uMaskOffset.value.fromArray(offset);
   }
 
-  // a tile's slope, hillshade and height above `base`, n nodes across: see groundData
+  // a tile's slope, fine detail and height above `base`, n nodes across: see groundData
   groundTexture(data, n) {
     const tex = new THREE.DataTexture(toHalf(data), n, n, THREE.RGBAFormat, THREE.HalfFloatType);
     tex.magFilter = tex.minFilter = THREE.LinearFilter;
@@ -327,19 +330,22 @@ export class Scene {
   // a detail tile shares every uniform with the sheet except its own basemap, lines and
   // ground, and the metres between its height samples. Its ground goes where the sheet has
   // its mask: the shader reads one or the other, and there are only so many samplers
-  tileMaterial(cell, ground, n, base) {
+  tileMaterial(cell, ground, n, step, base) {
     const uniforms = {
       ...this.uniforms,
       uTile: { value: true },
       uCell: { value: cell },
       uMask: { value: ground },
       uOwnGround: { value: true },
-      uGround: { value: new THREE.Vector2(n, base) },
+      uGround: { value: new THREE.Vector3(n, base, step) },
       uMorph: { value: 1 },
       uOwnTex: { value: false },
       uOwnLines: { value: false },
       uTileTex: { value: blank },
       uTexPart: { value: new THREE.Vector4(0, 0, 1, 1) },
+      uFromTex: { value: blank },
+      uFromPart: { value: new THREE.Vector4(0, 0, 1, 1) },
+      uTexFade: { value: 1 },
       uTileLines: { value: noLines },
       uOwnSki: { value: false },
       uTileSki: { value: noLines },
@@ -349,11 +355,28 @@ export class Scene {
     return new THREE.ShaderMaterial({ vertexShader: vertex, fragmentShader: fragment, uniforms, side: THREE.DoubleSide });
   }
 
-  // part is [x, y, size] of the texture to show, for a tile showing a piece of a coarser tile's
-  setTileTexture(material, tex, [x, y, size] = [0, 0, 1]) {
-    material.uniforms.uTileTex.value = tex || blank;
-    material.uniforms.uTexPart.value.set(x, y, size, size);
-    material.uniforms.uOwnTex.value = Boolean(tex);
+  // part is [x, y, size] of the texture to show, for a tile showing a piece of a coarser tile's.
+  // from is { tex, part } for what it showed until now, which the new one then fades in over
+  // as fadeTile is told
+  setTileTexture(material, tex, [x, y, size] = [0, 0, 1], from) {
+    const u = material.uniforms;
+    u.uTileTex.value = tex || blank;
+    u.uTexPart.value.set(x, y, size, size);
+    u.uOwnTex.value = Boolean(tex);
+    u.uFromTex.value = from?.tex || blank;
+    if (from) u.uFromPart.value.set(from.part[0], from.part[1], from.part[2], from.part[2]);
+    u.uTexFade.value = from ? 0 : 1;
+  }
+
+  // what a tile is showing, as setTileTexture's from; null for the sheet's own basemap
+  tileTexture(material) {
+    const u = material.uniforms;
+    return u.uOwnTex.value ? { tex: u.uTileTex.value, part: u.uTexPart.value.toArray() } : null;
+  }
+
+  fadeTile(material, share) {
+    material.uniforms.uTexFade.value = share;
+    if (share >= 1) material.uniforms.uFromTex.value = blank;
   }
 
   setTileOverlay(material, name, tex) {

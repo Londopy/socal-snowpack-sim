@@ -183,12 +183,15 @@ function tileGeometry(H, [x0, z0, x1, z1], ground, around, above) {
     }
   }
   const drop = (x1 - x0) * 0.06;
+  // the skirt leans out half a cell, so that seen from straight above it still fills the
+  // hairline gaps where a tile meets one with half as many heights along the edge
+  const lean = [[0, -dz / 2], [0, dz / 2], [-dx / 2, 0], [dx / 2, 0]];
   EDGES.forEach((edge, e) => {
     edge.forEach((v, n) => {
       const s = (N * N + e * N + n) * 3;
-      pos[s] = pos[v * 3];
+      pos[s] = pos[v * 3] + lean[e][0];
       pos[s + 1] = pos[v * 3 + 1] - drop;
-      pos[s + 2] = pos[v * 3 + 2];
+      pos[s + 2] = pos[v * 3 + 2] + lean[e][1];
       nor.copyWithin(s, v * 3, v * 3 + 3);
       shp.copyWithin((N * N + e * N + n) * 2, v * 2, v * 2 + 2);
       from[N * N + e * N + n] = from[v] - drop;
@@ -271,8 +274,10 @@ export class Tiles {
     const span = WORLD / 2 ** z;
     const bbox = [x * span - WORLD / 2, WORLD / 2 - (y + 1) * span, (x + 1) * span - WORLD / 2, WORLD / 2 - y * span];
     const rect = [(bbox[0] - this.cx) * this.k, -(bbox[3] - this.cy) * this.k, (bbox[2] - this.cx) * this.k, -(bbox[1] - this.cy) * this.k];
-    const baked = z === MAX_Z + 1 && this.baked.parents.has(`${MAX_Z}/${x >> 1}/${y >> 1}`);
-    t = { z, x, y, key, baked, bbox, rect, size: rect[2] - rect[0], min: range[0], max: range[1], tex: new Map(), over: {}, usedAt: 0, drawnAt: 0 };
+    const up = z - MAX_Z;
+    const under = up > 0 && this.baked.parents.has(`${MAX_Z}/${x >> up}/${y >> up}`);
+    const baked = under && up === 1;
+    t = { z, x, y, key, baked, under, bbox, rect, size: rect[2] - rect[0], min: range[0], max: range[1], tex: new Map(), over: {}, usedAt: 0, drawnAt: 0 };
     this.tiles.set(key, t);
     return t;
   }
@@ -333,6 +338,7 @@ export class Tiles {
   }
 
   show(out) {
+    if (!this.still) out = this.sink(out);
     const shown = out.map((t) => t.key).join(" ");
     if (shown !== this.shown) {
       const before = new Set(this.drawn);
@@ -340,8 +346,7 @@ export class Tiles {
       const data = this.mask.image.data.fill(0);
       for (const t of out) {
         t.mesh.visible = true;
-        // a tile taking over from the one above it rises out of that one's surface
-        if (!before.has(t)) t.morphAt = !this.still && t.above && before.has(t.above) ? this.now : 0;
+        if (!before.has(t)) this.arrive(t, before);
         // the mask has one cell per zoom-15 tile; baked tiles come in fours that fill one between them
         const s = 2 ** (MAX_Z - t.z);
         const xa = Math.max(Math.floor(t.x * s) - this.mx0, 0);
@@ -354,16 +359,19 @@ export class Tiles {
       this.shown = shown;
       this.changed?.();
     }
+    const ease = (m) => m * m * (3 - 2 * m);
+    this.lenders = [];
     for (const t of out) {
       t.drawnAt = this.now;
       const m = t.morphAt ? Math.min((this.now - t.morphAt) / MORPH_MS, 1) : 1;
-      if (m === 1) {
-        t.morphAt = 0;
-        // settled, so it no longer needs the tile it rose from
-        t.above = null;
+      if (m === 1) t.morphAt = 0;
+      t.mesh.material.uniforms.uMorph.value = t.sinkAt ? 1 - ease(Math.min((this.now - t.sinkAt) / MORPH_MS, 1)) : ease(m);
+      if (t.fadeAt) {
+        const f = Math.min((this.now - t.fadeAt) / MORPH_MS, 1);
+        this.scene.fadeTile(t.mesh.material, ease(f));
+        if (f === 1) this.faded(t);
       }
-      t.mesh.material.uniforms.uMorph.value = m * m * (3 - 2 * m);
-      if (this.own(t) === this.layer && !t.tex.has(this.layer)) this.borrow(t);
+      if (this.own(t) && !t.tex.has(this.layer)) this.borrow(t);
     }
     let budget = LINES_PER_FRAME;
     for (const t of out) {
@@ -376,9 +384,67 @@ export class Tiles {
     }
   }
 
+  // A tile newly drawn where the one above it was rises out of that one's surface, and its
+  // basemap comes in over the part of that one's it covers
+  arrive(t, before) {
+    t.morphAt = 0;
+    const up = this.tiles.get(`${t.z - 1}/${t.x >> 1}/${t.y >> 1}`);
+    if (this.still || !before.has(up)) return;
+    if (t.rises) t.morphAt = this.now;
+    const from = this.scene.tileTexture(up.mesh.material);
+    const tex = t.tex.get(this.layer);
+    if (!from || !tex) return;
+    const [x, y, size] = from.part;
+    from.part = [x + ((t.x & 1) * size) / 2, y + ((t.y & 1) * size) / 2, size / 2];
+    this.faded(t);
+    this.scene.setTileTexture(t.mesh.material, tex, [0, 0, 1], from);
+    t.fadeAt = this.now;
+  }
+
+  // a fade is over, or is cut short: the basemap it came in over can go if it was the tile's own
+  faded(t) {
+    t.fadeAt = 0;
+    t.old?.dispose();
+    t.old = null;
+    if (t.mesh) this.scene.fadeTile(t.mesh.material, 1);
+  }
+
+  // Zooming out, a tile is due back in place of the finer ones drawn over it. Those stay a
+  // moment longer and settle onto its surface first, so the ground does not jump
+  sink(out) {
+    const drawn = new Set(this.drawn);
+    const waiting = new Set();
+    const sinking = new Set();
+    const next = [];
+    for (const t of out) {
+      const finer = drawn.has(t) ? [] : this.drawn.filter((d) => d.z > t.z && d.x >> (d.z - t.z) === t.x && d.y >> (d.z - t.z) === t.y);
+      t.dueAt ||= this.now;
+      // a finer tile that has been let go has no ground left to show
+      const gone = finer.some((d) => this.tiles.get(d.key) !== d);
+      if (!finer.length || gone || this.now - t.dueAt >= MORPH_MS) {
+        t.dueAt = 0;
+        next.push(t);
+        continue;
+      }
+      waiting.add(t);
+      for (const d of finer) {
+        d.sinkAt ||= t.dueAt;
+        d.usedAt = this.now;
+        sinking.add(d);
+        next.push(d);
+      }
+    }
+    for (const t of this.waiting || []) if (!waiting.has(t)) t.dueAt = 0;
+    for (const d of this.drawn) if (!sinking.has(d)) d.sinkAt = 0;
+    this.waiting = waiting;
+    return next;
+  }
+
   // Until its own basemap lands a tile shows its part of the nearest one above it, which is
-  // what was on screen a moment ago. Being shown keeps that texture from being dropped
+  // what was on screen a moment ago. Being shown keeps that texture from being dropped. A tile
+  // under a baked one has no hillshade of its own and shows the baked tile's for good
   borrow(t) {
+    if (!this.loads(t)) this.lenders.push(this.tiles.get(`${MAX_Z + 1}/${t.x >> (t.z - MAX_Z - 1)}/${t.y >> (t.z - MAX_Z - 1)}`));
     for (let up = 1; t.z - up >= this.minZ; up++) {
       const above = this.tiles.get(`${t.z - up}/${t.x >> up}/${t.y >> up}`);
       const tex = above?.tex.get(this.layer);
@@ -442,7 +508,10 @@ export class Tiles {
     }
     // a tile showing the basemap because its air photo did not come asks for the photo again
     const lacks = (t) => (t.tex.has(this.layer) ? t.blurry && !this.photoWait(t) : !(t.texFailedAt && this.now - t.texFailedAt < RETRY_MS));
-    const bare = this.drawn.filter((t) => t.seen && this.own(t) && !t.texAbort && lacks(t));
+    // a baked tile hidden under finer ones still lends them its hillshade, so it loads it too
+    const lenders = [...new Set(this.lenders)].filter((t) => t?.mesh);
+    for (const t of lenders) t.drawnAt = this.now;
+    const bare = [...this.drawn.filter((t) => t.seen && this.loads(t)), ...lenders].filter((t) => !t.texAbort && lacks(t));
     bare.sort((a, b) => a.dist - b.dist);
     for (const t of bare) {
       if (this.texLoading >= MAX_TEX_LOADING) break;
@@ -482,14 +551,14 @@ export class Tiles {
     Object.assign(t, { H, min, max });
     const cell = t.size / (N - 1);
     const up = this.tiles.get(`${t.z - 1}/${t.x >> 1}/${t.y >> 1}`);
-    t.above = up?.H ? up : null;
-    const above = t.above && { H: up.H, ox: ((t.x & 1) * (N - 1)) / 2, oy: ((t.y & 1) * (N - 1)) / 2 };
+    const above = up?.H && { H: up.H, ox: ((t.x & 1) * (N - 1)) / 2, oy: ((t.y & 1) * (N - 1)) / 2 };
+    t.rises = Boolean(above);
     const step = t.size / (fine.n - 1);
     // heights are kept as so far above or below the tile's middle, which half floats hold best
     const base = (min + max) / 2;
     const data = groundData(fine.at, fine.n, step, { ...groundSteps(stepsFor(cell).k * cell, step), pad, base });
     t.ground = this.scene.groundTexture(data, fine.n);
-    t.mesh = new THREE.Mesh(tileGeometry(H, t.rect, this.ground, beyond, above), this.scene.tileMaterial(cell, t.ground, fine.n, base));
+    t.mesh = new THREE.Mesh(tileGeometry(H, t.rect, this.ground, beyond, above), this.scene.tileMaterial(cell, t.ground, fine.n, step, base));
     // the shader stretches heights, so the bounds three keeps would cull tiles that are in view
     t.mesh.frustumCulled = false;
     t.mesh.visible = false;
@@ -523,11 +592,18 @@ export class Tiles {
     for (const t of [...this.tiles.values()]) if (t.z > MAX_Z && !t.baked) this.release(t);
   }
 
-  // what a tile draws of its own for the layer in view: a basemap, or for a baked tile on the
-  // relief and lidar layers its lidar hillshade. Nothing for layers made from the terrain alone
+  // what a tile draws of its own for the layer in view: a basemap, or for a baked tile and
+  // the tiles under it on the relief and lidar layers the baked lidar hillshade. Nothing for
+  // layers made from the terrain alone
   own(t) {
     if (this.layer === "imagery" || this.layer === "topo") return this.layer;
-    return t.baked && (this.layer === "relief" || this.layer === "lidar") ? "shade" : null;
+    return t.under && (this.layer === "relief" || this.layer === "lidar") ? "shade" : null;
+  }
+
+  // whether a tile has an image of its own to load for the layer
+  loads(t) {
+    const kind = this.own(t);
+    return kind && (kind !== "shade" || t.baked);
   }
 
   // a basemap with holes in it is treated as failed, so the tile keeps the sheet's until a retry
@@ -561,11 +637,16 @@ export class Tiles {
         tex.dispose();
         return;
       }
-      t.tex.get(layer)?.dispose();
+      // it comes in over whatever the tile shows, which if its own is let go once it has
+      const from = t.mesh.visible && !this.still ? this.scene.tileTexture(t.mesh.material) : null;
+      this.faded(t);
+      if (from) t.old = t.tex.get(layer);
+      else t.tex.get(layer)?.dispose();
       t.tex.set(layer, tex);
       t.blurry = photo && tex instanceof THREE.CanvasTexture;
       t.borrowed = false;
-      this.scene.setTileTexture(t.mesh.material, tex);
+      this.scene.setTileTexture(t.mesh.material, tex, [0, 0, 1], from);
+      if (from) t.fadeAt = this.now;
       if (t.texFailedAt) this.report(layer, null);
       t.texFailedAt = 0;
     } catch (err) {
@@ -610,6 +691,7 @@ export class Tiles {
   }
 
   dropTextures(t) {
+    this.faded(t);
     for (const tex of t.tex.values()) tex.dispose();
     t.tex.clear();
     for (const name in t.over) {
@@ -628,6 +710,7 @@ export class Tiles {
     for (const t of this.tiles.values()) {
       t.texAbort?.abort();
       t.texFailedAt = 0;
+      this.faded(t);
       for (const tex of t.tex.values()) tex.dispose();
       t.tex.clear();
       if (t.mesh) this.scene.setTileTexture(t.mesh.material, null);
