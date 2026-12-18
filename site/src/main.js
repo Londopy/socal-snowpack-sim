@@ -1484,7 +1484,7 @@ function showCoords(e) {
 // day's value for the slope's aspect and height, problems only on 30-50 degree ground
 function overprintUnder(hit) {
   if (state.over === "off" || hit.h < BAND0_M) return null;
-  // one cell of whichever mesh is drawn here, so the slope is the one the shader shades
+  // the step whichever mesh is drawn here reads its slope over, so the slope is the one the shader shades
   const e = tiles?.cellAt(hit.x, hit.z) ?? current.width / (current.dem.width - 1);
   const dx = (groundAt(hit.x + e, hit.z) - groundAt(hit.x - e, hit.z)) / (2 * e);
   const dz = (groundAt(hit.x, hit.z + e) - groundAt(hit.x, hit.z - e)) / (2 * e);

@@ -14,7 +14,9 @@ const RING_M = 32;
 const AT_ONCE = 3;
 const KEEP = 16;
 const RETRY_MS = 30000;
+const RETRY_MAX_MS = 600000;
 const TIMEOUT_MS = 20000;
+const BIG_TIMEOUT_MS = 45000;
 const TIMED_OUT = new Error("the request timed out");
 
 // the block a tile is cut from: which zoom 16 tile, and how many metres between its samples
@@ -71,7 +73,8 @@ export function cut(block, z, x, y, n) {
   return { H, min, max, beyond: at };
 }
 
-// null where USGS has no ground: it sends empty strips, or a large negative number, for those
+// null where USGS has no ground: it sends empty strips, or a large negative number, for those.
+// Anything else that could not be a height on Earth counts the same
 async function fetchHeights(bbox, size, signal) {
   const q = new URLSearchParams({
     bbox: bbox.join(","),
@@ -88,7 +91,7 @@ async function fetchHeights(bbox, size, signal) {
   const got = decodeHeights(await res.arrayBuffer());
   if (!got) return null;
   if (got.size !== size) throw new Error(`the USGS elevation service sent ${got.size} px, not ${size}`);
-  for (const h of got.heights) if (!(h > -500)) return null;
+  for (const h of got.heights) if (!(h > -500 && h < 9000)) return null;
   return got.heights;
 }
 
@@ -102,7 +105,8 @@ export class Sharp {
 
   // The heights of one tile of zoom 16 to 18 as { H, min, max, beyond }, or null where USGS
   // has none. A block is fetched once however many tiles wait on it, dropped if they all stop
-  // waiting, and after a failure not asked for again for half a minute
+  // waiting, and after a failure not asked for again for half a minute, then twice as long
+  // each time it fails again, so a link too slow for it does not keep paying for the attempt
   async heights(z, x, y, n, signal) {
     const at = blockFor(z, x, y);
     const key = `${at.stride}/${at.x}/${at.y}`;
@@ -111,7 +115,7 @@ export class Sharp {
     b.usedAt = performance.now();
     if (b.none) return null;
     if (!b.heights) {
-      if (b.failedAt && b.usedAt - b.failedAt < RETRY_MS) throw b.error;
+      if (b.failedAt && b.usedAt - b.failedAt < Math.min(RETRY_MS * 2 ** (b.misses - 1), RETRY_MAX_MS)) throw b.error;
       const left = new Promise((_, reject) => {
         signal.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true });
       });
@@ -133,18 +137,20 @@ export class Sharp {
       else await new Promise((go) => this.queue.push(go));
       b.ctl = new AbortController();
       if (!b.waiting) b.ctl.abort();
-      const timer = setTimeout(() => b.ctl.abort(TIMED_OUT), TIMEOUT_MS);
+      const timer = setTimeout(() => b.ctl.abort(TIMED_OUT), b.stride > 1 ? TIMEOUT_MS : BIG_TIMEOUT_MS);
       try {
         b.ctl.signal.throwIfAborted();
         const heights = await this.load(b.bbox, b.size, b.ctl.signal);
         if (heights) b.heights = heights;
         else b.none = true;
         b.failedAt = 0;
+        b.misses = 0;
         this.trim();
       } catch (err) {
         const late = b.ctl.signal.reason === TIMED_OUT;
         if (!b.ctl.signal.aborted || late) {
           b.failedAt = performance.now();
+          b.misses = (b.misses || 0) + 1;
           b.error = late ? TIMED_OUT : err;
         }
         throw late ? TIMED_OUT : err;

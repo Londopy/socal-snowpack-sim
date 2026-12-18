@@ -150,3 +150,34 @@ test("no more than three blocks are asked for at once", async () => {
   await Promise.all(Array.from({ length: 8 }, (_, k) => sharp.heights(16, X + k, Y, N, live())));
   assert.equal(most, 3);
 });
+
+test("a zoom 17 height is the mean of the 1 m samples round it", () => {
+  const block = plane(X, Y, 1, (mx, my) => (mx + 13095500) ** 2 / 100 + (my - 4066750) ** 2 / 100);
+  const { H } = cut(block, 17, 2 * X, 2 * Y, N);
+  const [west, north, span] = corner(17, 2 * X, 2 * Y);
+  const d = span / (N - 1) / 2;
+  const centre = block.f(west + 40 * 2 * d, north - 50 * 2 * d);
+  // the mean of x^2 + y^2 over a 3 x 3 window is the centre plus 4 d^2 / 3
+  const want = centre + ((4 / 3) * d * d) / 100;
+  assert.ok(Math.abs(H[50 * N + 40] - want) < 2e-3, `${H[50 * N + 40]} vs ${want}, centre ${centre}`);
+  assert.ok(want - centre > 4e-3);
+});
+
+test("a block still in line when its last tile gives up is never asked for", async () => {
+  const asked = [];
+  const go = [];
+  const sharp = new Sharp((bbox) => {
+    asked.push(bbox[0]);
+    return new Promise((done) => go.push(() => done(plane(X, Y, 4).heights)));
+  });
+  const first = [0, 1, 2].map((k) => sharp.heights(16, X + k, Y, N, live()));
+  const ctl = new AbortController();
+  const fourth = sharp.heights(16, X + 3, Y, N, ctl.signal);
+  await new Promise((r) => setTimeout(r));
+  ctl.abort();
+  await assert.rejects(fourth, { name: "AbortError" });
+  go.forEach((f) => f());
+  await Promise.all(first);
+  await new Promise((r) => setTimeout(r));
+  assert.equal(asked.length, 3);
+});
