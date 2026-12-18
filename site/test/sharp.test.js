@@ -181,3 +181,40 @@ test("a block still in line when its last tile gives up is never asked for", asy
   await new Promise((r) => setTimeout(r));
   assert.equal(asked.length, 3);
 });
+
+test("where the 4 m heights show no lidar, the 1 m block is never asked for", async () => {
+  const sizes = [];
+  const flatSteps = (mx) => 1000 + 0.9 * Math.floor((mx + 13095900) / 30) * 30;
+  const sharp = new Sharp(async (bbox, size) => {
+    sizes.push(size);
+    const { size: n } = blockBox(X, Y, 4);
+    const d = (bbox[2] - bbox[0]) / n;
+    const heights = new Float32Array(n * n);
+    // a coarse grid stretched: straight runs between samples 30 m apart
+    for (let j = 0; j < n; j++) {
+      for (let i = 0; i < n; i++) {
+        const mx = bbox[0] + (i + 0.5) * d;
+        const a = flatSteps(mx);
+        const b = flatSteps(mx + 30);
+        const f = ((((mx + 13095900) % 30) + 30) % 30) / 30;
+        heights[j * n + i] = a * (1 - f) + b * f;
+      }
+    }
+    return heights;
+  });
+  assert.ok(await sharp.heights(16, X, Y, N, live()));
+  assert.equal(await sharp.heights(17, 2 * X, 2 * Y, N, live()), null);
+  assert.equal(await sharp.heights(18, 4 * X + 1, 4 * Y, N, live()), null);
+  assert.deepEqual(sizes, [145]);
+});
+
+test("a zoom 17 tile brings the block's own 1 m samples for its slope", () => {
+  const block = plane(X, Y, 1);
+  const { fine } = cut(block, 17, 2 * X + 1, 2 * Y + 1, N);
+  const [west, north, span] = corner(17, 2 * X + 1, 2 * Y + 1);
+  assert.equal(fine.n, 257);
+  const d = span / 256;
+  assert.ok(Math.abs(fine.at(100, 31) - block.f(west + 100 * d, north - 31 * d)) < 0.01);
+  assert.ok(Math.abs(fine.at(-4, 260) - block.f(west - 4 * d, north - 260 * d)) < 0.01);
+  assert.equal(cut(block, 18, 4 * X, 4 * Y, N).fine.n, N);
+});

@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { heightAt, loadImage, pixels } from "./terrain.js";
 import { shape, stepsFor } from "./shape.js";
+import { groundData, groundSteps, patch } from "./ground.js";
 import { closeUp, stitch } from "./imagery.js";
 import { Sharp } from "./sharp.js";
 
@@ -14,12 +15,19 @@ const MAX_Z = 15;
 const SHARP_Z = 18;
 const N = 129;
 const SRC = 256;
+// a tile's slope and hillshade are kept at the source's 256 samples, twice what its mesh has
+const FINE = SRC + 1;
+const MORPH_MS = 300;
+const PATCH = 1024;
+const PATCH_MS = 400;
+const NO_GROUND = -1e5;
 const TEX_PX = 512;
 const BASEMAP_MAX_Z = 16;
 const MAX_LOADING = 6;
 const MAX_TEX_LOADING = 4;
 const KEEP = 120;
 const RETRY_MS = 30000;
+const RETRY_MAX_MS = 600000;
 const STALE_MS = 1500;
 const TEX_STALE_MS = 10000;
 const TIMEOUT_MS = 20000;
@@ -79,26 +87,30 @@ function gridUv() {
   return uv;
 }
 
-// terrarium pixels sit at pixel centres; put them on a grid that reaches the tile edges
-function heightGrid(px) {
+function decode(px) {
   const src = new Float32Array(SRC * SRC);
   for (let i = 0; i < src.length; i++) src[i] = px[i * 4] * 256 + px[i * 4 + 1] + px[i * 4 + 2] / 256 - 32768;
-  const H = new Float32Array(N * N);
+  return src;
+}
+
+// terrarium pixels sit at pixel centres; put them on an n x n grid that reaches the tile edges
+function heightGrid(src, n) {
+  const H = new Float32Array(n * n);
   let min = Infinity;
   let max = -Infinity;
-  for (let j = 0; j < N; j++) {
-    const y = Math.min(Math.max((j * SRC) / (N - 1) - 0.5, 0), SRC - 1.001);
+  for (let j = 0; j < n; j++) {
+    const y = Math.min(Math.max((j * SRC) / (n - 1) - 0.5, 0), SRC - 1.001);
     const y0 = Math.floor(y);
     const fy = y - y0;
-    for (let i = 0; i < N; i++) {
-      const x = Math.min(Math.max((i * SRC) / (N - 1) - 0.5, 0), SRC - 1.001);
+    for (let i = 0; i < n; i++) {
+      const x = Math.min(Math.max((i * SRC) / (n - 1) - 0.5, 0), SRC - 1.001);
       const x0 = Math.floor(x);
       const fx = x - x0;
       const k = y0 * SRC + x0;
       const a = src[k] * (1 - fx) + src[k + 1] * fx;
       const b = src[k + SRC] * (1 - fx) + src[k + SRC + 1] * fx;
       const h = a * (1 - fy) + b * fy;
-      H[j * N + i] = h;
+      H[j * n + i] = h;
       if (h < min) min = h;
       if (h > max) max = h;
     }
@@ -106,14 +118,36 @@ function heightGrid(px) {
   return { H, min, max };
 }
 
+// the surface of the tile above, over the quarter of it this tile covers
+function fromAbove({ H, ox, oy }) {
+  const F = new Float32Array(N * N);
+  for (let j = 0; j < N; j++) {
+    const v = Math.min(oy + j / 2, N - 1.001);
+    const b = Math.floor(v);
+    const fv = v - b;
+    for (let i = 0; i < N; i++) {
+      const u = Math.min(ox + i / 2, N - 1.001);
+      const a = Math.floor(u);
+      const fu = u - a;
+      const k = b * N + a;
+      F[j * N + i] = (H[k] * (1 - fu) + H[k + 1] * fu) * (1 - fv) + (H[k + N] * (1 - fu) + H[k + N + 1] * fu) * fv;
+    }
+  }
+  return F;
+}
+
 // the grid plus a skirt hanging off each edge, which hides the small steps between
 // neighbouring tiles and between levels of detail. ground(x, z) is the sheet's height there,
-// which stands in beyond the tile's edge when the shape of the ground near it is worked out.
-// A tile cut from a USGS block brings its own heights for there as `around`
-function tileGeometry(H, [x0, z0, x1, z1], ground, around) {
+// which stands in beyond the tile's edge when the shape of the ground near it is worked out;
+// a tile cut from a USGS block brings its own heights for there as `around`. above is the
+// tile one level up, as { H, ox, oy } with the node of it this tile starts at. A tile starts
+// out lying on that surface and rises to its own, so the height and normal of the surface
+// above go along as the place to start from
+function tileGeometry(H, [x0, z0, x1, z1], ground, around, above) {
   const count = N * N + 4 * N;
   const pos = new Float32Array(count * 3);
   const nor = new Float32Array(count * 3);
+  const from = new Float32Array(count);
   const dx = (x1 - x0) / (N - 1);
   const dz = (z1 - z0) / (N - 1);
   // shifted to meet the tile at its edge, since the sheet's heights are coarser than the tile's
@@ -124,21 +158,19 @@ function tileGeometry(H, [x0, z0, x1, z1], ground, around) {
       const cj = Math.min(Math.max(j, 0), N - 1);
       return ground(x0 + i * dx, z0 + j * dz) + H[cj * N + ci] - ground(x0 + ci * dx, z0 + cj * dz);
     });
-  const steps = stepsFor(dx);
   const shp = new Float32Array(count * 2);
-  shape({ H, w: N, h: N, dx, dz, beyond }, steps, shp);
-  // slope is read k cells either side, about 8 m across whatever the tile's cells are. At the
-  // edge it stops at the last sample unless the ground beyond is known
-  const reach = around ? Infinity : 0;
-  const h = (i, j) => (i >= 0 && j >= 0 && i < N && j < N ? H[j * N + i] : around(i, j));
+  shape({ H, w: N, h: N, dx, dz, beyond }, stepsFor(dx), shp);
+  const F = above ? fromAbove(above) : H;
+  // read as far either side as the tile above reads its own slope
+  const k = above ? 2 * stepsFor(2 * dx).k : stepsFor(dx).k;
   for (let j = 0; j < N; j++) {
-    const ju = Math.max(j - steps.k, -reach);
-    const jd = Math.min(j + steps.k, N - 1 + reach);
+    const ju = Math.max(j - k, 0);
+    const jd = Math.min(j + k, N - 1);
     for (let i = 0; i < N; i++) {
-      const il = Math.max(i - steps.k, -reach);
-      const ir = Math.min(i + steps.k, N - 1 + reach);
-      const sx = (h(ir, j) - h(il, j)) / ((ir - il) * dx);
-      const sz = (h(i, jd) - h(i, ju)) / ((jd - ju) * dz);
+      const il = Math.max(i - k, 0);
+      const ir = Math.min(i + k, N - 1);
+      const sx = (F[j * N + ir] - F[j * N + il]) / ((ir - il) * dx);
+      const sz = (F[jd * N + i] - F[ju * N + i]) / ((jd - ju) * dz);
       const len = Math.hypot(sx, 1, sz);
       const v = (j * N + i) * 3;
       pos[v] = x0 + i * dx;
@@ -147,17 +179,19 @@ function tileGeometry(H, [x0, z0, x1, z1], ground, around) {
       nor[v] = -sx / len;
       nor[v + 1] = 1 / len;
       nor[v + 2] = -sz / len;
+      from[j * N + i] = F[j * N + i];
     }
   }
   const drop = (x1 - x0) * 0.06;
   EDGES.forEach((edge, e) => {
-    edge.forEach((v, k) => {
-      const s = (N * N + e * N + k) * 3;
+    edge.forEach((v, n) => {
+      const s = (N * N + e * N + n) * 3;
       pos[s] = pos[v * 3];
       pos[s + 1] = pos[v * 3 + 1] - drop;
       pos[s + 2] = pos[v * 3 + 2];
       nor.copyWithin(s, v * 3, v * 3 + 3);
-      shp.copyWithin((N * N + e * N + k) * 2, v * 2, v * 2 + 2);
+      shp.copyWithin((N * N + e * N + n) * 2, v * 2, v * 2 + 2);
+      from[N * N + e * N + n] = from[v] - drop;
     });
   });
   const geo = new THREE.BufferGeometry();
@@ -165,6 +199,7 @@ function tileGeometry(H, [x0, z0, x1, z1], ground, around) {
   geo.setAttribute("normal", new THREE.BufferAttribute(nor, 3));
   geo.setAttribute("uv", new THREE.BufferAttribute(GRID_UV, 2));
   geo.setAttribute("shape", new THREE.BufferAttribute(shp, 2));
+  geo.setAttribute("fromY", new THREE.BufferAttribute(from, 1));
   geo.setIndex(new THREE.BufferAttribute(GRID_INDEX, 1));
   return geo;
 }
@@ -183,6 +218,8 @@ export class Tiles {
     this.sharp = sharp;
     this.usgs = new Sharp();
     this.line = Promise.resolve();
+    this.still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    this.patched = null;
     this.half = [place.width / 2, place.depth / 2];
     this.ground = (x, z) => heightAt(place.dem, x / place.width + 0.5, z / place.depth + 0.5);
     this.group = new THREE.Group();
@@ -290,6 +327,7 @@ export class Tiles {
       if (t.seen && t.dist < t.size * this.split * 2) this.select(t, out);
     }
     this.show(out);
+    this.shadowGround();
     this.pump();
     this.trim();
   }
@@ -297,10 +335,13 @@ export class Tiles {
   show(out) {
     const shown = out.map((t) => t.key).join(" ");
     if (shown !== this.shown) {
+      const before = new Set(this.drawn);
       for (const t of this.drawn) if (t.mesh) t.mesh.visible = false;
       const data = this.mask.image.data.fill(0);
       for (const t of out) {
         t.mesh.visible = true;
+        // a tile taking over from the one above it rises out of that one's surface
+        if (!before.has(t)) t.morphAt = !this.still && t.above && before.has(t.above) ? this.now : 0;
         // the mask has one cell per zoom-15 tile; baked tiles come in fours that fill one between them
         const s = 2 ** (MAX_Z - t.z);
         const xa = Math.max(Math.floor(t.x * s) - this.mx0, 0);
@@ -315,6 +356,9 @@ export class Tiles {
     }
     for (const t of out) {
       t.drawnAt = this.now;
+      const m = t.morphAt ? Math.min((this.now - t.morphAt) / MORPH_MS, 1) : 1;
+      if (m === 1) t.morphAt = 0;
+      t.mesh.material.uniforms.uMorph.value = m * m * (3 - 2 * m);
       if (this.own(t) === this.layer && !t.tex.has(this.layer)) this.borrow(t);
     }
     let budget = LINES_PER_FRAME;
@@ -345,6 +389,31 @@ export class Tiles {
     t.borrowed = false;
   }
 
+  // With the day clock on, the heights of the tiles round the middle of the view go to the
+  // shader as one grid, so shadows are cast by the ground on screen and not only by the sheet.
+  // It is made again when the tiles change or the view has moved or zoomed some way
+  shadowGround() {
+    const at = this.scene.controls.target;
+    const here = this.scene.uniforms.uClock.value && this.finest(at.x, at.z);
+    if (!here) {
+      if (this.patched) this.scene.setFine(null);
+      this.patched = null;
+      return;
+    }
+    const cell = ((WORLD / 2 ** here.zoom) * this.k) / (N - 1);
+    const step = Math.max(cell, this.scene.camera.position.distanceTo(at) / PATCH);
+    const p = this.patched;
+    if (p) {
+      const same = p.shown === this.shown && Math.hypot(at.x - p.x, at.z - p.z) < 0.12 * p.step * PATCH && step < p.step * 1.3 && step > p.step / 1.3;
+      if (same || this.now - p.at < PATCH_MS) return;
+    }
+    const west = Math.round((at.x - (step * PATCH) / 2) / step) * step;
+    const north = Math.round((at.z - (step * PATCH) / 2) / step) * step;
+    const pieces = this.drawn.map((t) => ({ H: t.H, n: N, rect: t.rect }));
+    this.scene.setFine(patch(pieces, west, north, PATCH, step, NO_GROUND), PATCH, west, north, step * (PATCH - 1));
+    this.patched = { x: at.x, z: at.z, step, shown: this.shown, at: this.now };
+  }
+
   // until a tile has its own, the shader drapes the coarser lines and basemap of the sheet over it
   drawOverlay(t, name) {
     t.over[name]?.tex?.dispose();
@@ -367,7 +436,9 @@ export class Tiles {
       if (t.z > MAX_Z && !t.baked) this.loadSharp(t);
       else if (this.loading < MAX_LOADING) this.loadGround(t);
     }
-    const bare = this.drawn.filter((t) => t.seen && this.own(t) && !t.tex.has(this.layer) && !t.texAbort && !(t.texFailedAt && this.now - t.texFailedAt < RETRY_MS));
+    // a tile showing the basemap because its air photo did not come asks for the photo again
+    const lacks = (t) => (t.tex.has(this.layer) ? t.blurry && !this.photoWait(t) : !(t.texFailedAt && this.now - t.texFailedAt < RETRY_MS));
+    const bare = this.drawn.filter((t) => t.seen && this.own(t) && !t.texAbort && lacks(t));
     bare.sort((a, b) => a.dist - b.dist);
     for (const t of bare) {
       if (this.texLoading >= MAX_TEX_LOADING) break;
@@ -383,7 +454,11 @@ export class Tiles {
       const url = t.baked ? this.baked.url(t, ".png") : ELEVATION.replace("{z}", t.z).replace("{x}", t.x).replace("{y}", t.y);
       const img = await loadImage(url, ctl.signal);
       if (this.disposed || this.tiles.get(t.key) !== t) return;
-      this.build(t, heightGrid(pixels(img)));
+      const src = decode(pixels(img));
+      const fine = heightGrid(src, FINE).H;
+      const last = FINE - 1;
+      const at = (i, j) => fine[Math.min(Math.max(j, 0), last) * FINE + Math.min(Math.max(i, 0), last)];
+      this.build(t, { ...heightGrid(src, N), fine: { n: FINE, at }, pad: 0 });
       if (t.failedAt) this.report("terrain", null);
     } catch (err) {
       const late = ctl.signal.reason === TIMED_OUT;
@@ -397,9 +472,18 @@ export class Tiles {
     }
   }
 
-  build(t, { H, min, max, beyond }) {
+  // fine is the heights the slope and hillshade are read from, as { n, at }, and pad how far
+  // off the tile's edge at() knows the ground
+  build(t, { H, min, max, beyond, fine, pad }) {
     Object.assign(t, { H, min, max });
-    t.mesh = new THREE.Mesh(tileGeometry(H, t.rect, this.ground, beyond), this.scene.tileMaterial(t.size / (N - 1)));
+    const cell = t.size / (N - 1);
+    const up = this.tiles.get(`${t.z - 1}/${t.x >> 1}/${t.y >> 1}`);
+    t.above = up?.H ? up : null;
+    const above = t.above && { H: up.H, ox: ((t.x & 1) * (N - 1)) / 2, oy: ((t.y & 1) * (N - 1)) / 2 };
+    const step = t.size / (fine.n - 1);
+    const data = groundData(fine.at, fine.n, step, { ...groundSteps(stepsFor(cell).k * cell, step), pad, base: min });
+    t.ground = this.scene.groundTexture(data, fine.n);
+    t.mesh = new THREE.Mesh(tileGeometry(H, t.rect, this.ground, beyond, above), this.scene.tileMaterial(cell, t.ground, fine.n, min));
     // the shader stretches heights, so the bounds three keeps would cull tiles that are in view
     t.mesh.frustumCulled = false;
     t.mesh.visible = false;
@@ -418,7 +502,7 @@ export class Tiles {
       }
       // one mesh a turn, so a block that feeds sixteen tiles does not hold up a frame
       await (this.line = this.line.then(() => new Promise((go) => setTimeout(go))));
-      if (!this.disposed && this.tiles.get(t.key) === t) this.build(t, got);
+      if (!this.disposed && this.tiles.get(t.key) === t) this.build(t, { ...got, pad: Infinity });
     } catch (err) {
       if (err.name !== "AbortError") t.failedAt = performance.now();
     } finally {
@@ -452,7 +536,7 @@ export class Tiles {
       let tex = photo ? await this.closeUp(t, ctl.signal) : null;
       // the piece of a coarser photo it is showing beats the basemap this far in, so it keeps
       // that and asks again later
-      if (photo && !tex && t.borrowed) {
+      if (photo && !tex && (t.borrowed || t.tex.has(layer))) {
         t.texFailedAt = performance.now();
         return;
       }
@@ -471,7 +555,9 @@ export class Tiles {
         tex.dispose();
         return;
       }
+      t.tex.get(layer)?.dispose();
       t.tex.set(layer, tex);
+      t.blurry = photo && tex instanceof THREE.CanvasTexture;
       t.borrowed = false;
       this.scene.setTileTexture(t.mesh.material, tex);
       if (t.texFailedAt) this.report(layer, null);
@@ -489,18 +575,27 @@ export class Tiles {
   }
 
   // The air photo for a tile past the basemap's finest level, or null to fall back on the basemap
+  // true while a tile whose air photo failed should hold off asking again: half a minute,
+  // then twice as long after each further miss
+  photoWait(t) {
+    return t.photoFailedAt && this.now - t.photoFailedAt < Math.min(RETRY_MS * 2 ** (t.photoMisses - 1), RETRY_MAX_MS);
+  }
+
   async closeUp(t, signal) {
-    if (t.photoFailedAt && this.now - t.photoFailedAt < RETRY_MS) return null;
+    if (this.photoWait(t)) return null;
     const ctl = new AbortController();
     const stop = () => ctl.abort();
     signal.addEventListener("abort", stop, { once: true });
     const timer = setTimeout(stop, TIMEOUT_MS);
     try {
       const img = await closeUp(t.bbox, TEX_PX, ctl.signal);
+      t.photoMisses = 0;
+      t.photoFailedAt = 0;
       return this.scene.finishTexture(new THREE.Texture(img), THREE.SRGBColorSpace);
     } catch (err) {
       if (signal.aborted) throw err;
       t.photoFailedAt = performance.now();
+      t.photoMisses = (t.photoMisses || 0) + 1;
       return null;
     } finally {
       clearTimeout(timer);
@@ -582,6 +677,7 @@ export class Tiles {
       this.group.remove(t.mesh);
       t.mesh.geometry.dispose();
       t.mesh.material.dispose();
+      t.ground.dispose();
     }
     this.tiles.delete(t.key);
   }
@@ -603,6 +699,7 @@ export class Tiles {
     for (const t of [...this.tiles.values()]) this.release(t);
     this.scene.scene.remove(this.group);
     this.scene.setMask(null);
+    this.scene.setFine(null);
     this.mask.dispose();
   }
 }
