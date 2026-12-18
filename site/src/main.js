@@ -51,6 +51,9 @@ const OVERPRINTS = [
   { key: "freeze", name: "Freeze-thaw", sw: "linear-gradient(90deg, var(--ft-cycle) 0 34%, var(--ft-corn) 0 67%, var(--ft-ice) 0)" },
 ];
 
+// ?embed leaves only the map and its layer switches, for framing in another page
+document.documentElement.classList.toggle("embed", new URLSearchParams(location.search).has("embed"));
+
 const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, ski: false, summits: false, places: false, incidents: false, backcountry: false, closure: false, cam: null, winter: "typical", day: null };
 let meta;
 let winters;
