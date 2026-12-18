@@ -54,7 +54,7 @@ const OVERPRINTS = [
 // ?embed leaves only the map and its layer switches, for framing in another page
 document.documentElement.classList.toggle("embed", new URLSearchParams(location.search).has("embed"));
 
-const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, roads: false, trails: false, routes: false, ski: false, summits: false, places: false, incidents: false, backcountry: false, closure: false, cam: null, winter: "typical", day: null };
+const state = { peak: null, view: null, layer: "relief", over: "all", snow: true, contours: true, roads: false, trails: false, routes: false, ski: false, summits: false, places: false, incidents: false, backcountry: false, closure: false, cam: null, winter: "typical", day: null };
 let meta;
 let winters;
 let model;
@@ -86,6 +86,7 @@ function readHash() {
   if (LAYERS.some((l) => l.key === h.get("l"))) state.layer = h.get("l");
   if (OVERPRINTS.some((o) => o.key === h.get("o"))) state.over = h.get("o");
   if (h.has("s")) state.snow = h.get("s") !== "0";
+  state.contours = h.get("e") !== "0";
   state.roads = h.get("r") === "1";
   state.trails = h.get("t") === "1";
   state.routes = h.get("x") === "1";
@@ -115,6 +116,7 @@ function writeHash() {
     h.set("l", state.layer);
     h.set("o", state.over);
     if (!state.snow) h.set("s", "0");
+    if (!state.contours) h.set("e", "0");
     if (state.roads) h.set("r", "1");
     if (state.trails) h.set("t", "1");
     if (state.routes) h.set("x", "1");
@@ -217,6 +219,11 @@ function buildControls() {
     scene.setSnow(state.snow);
     writeHash();
   });
+  $("contours").addEventListener("change", (e) => {
+    state.contours = e.target.checked;
+    scene.setContours(state.contours);
+    writeHash();
+  });
   for (const name in EXTRAS) {
     $(name).addEventListener("change", (e) => {
       state[name] = e.target.checked;
@@ -267,6 +274,7 @@ function syncControls() {
   }
   for (const i of document.querySelectorAll('input[name="over"]')) i.checked = i.value === state.over;
   $("snow").checked = state.snow;
+  $("contours").checked = state.contours;
   $("roads").checked = state.roads;
   $("trails").checked = state.trails;
   $("routes").checked = state.routes;
@@ -2302,6 +2310,7 @@ async function boot() {
   $("run-close").addEventListener("click", () => showRun(null));
   scene.setOverprint(state.over);
   scene.setSnow(state.snow);
+  scene.setContours(state.contours);
   scene.setLayer(state.layer);
   buildClock();
   sweep = new Sweep($("sweep"));

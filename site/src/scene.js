@@ -1,7 +1,9 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { terrainGeometry } from "./terrain.js";
-import { vertex, fragment, skirtVertex, skirtFragment, sunHoursVertex, sunHoursFragment, LAYERS, OVERPRINTS } from "./shaders.js";
+import { shape, stepsFor } from "./shape.js";
+import { skyFor, TONES } from "./sky.js";
+import { vertex, fragment, skirtVertex, skirtFragment, skyVertex, skyFragment, sunHoursVertex, sunHoursFragment, LAYERS, OVERPRINTS } from "./shaders.js";
 
 const SUN_AZ = THREE.MathUtils.degToRad(315);
 const SUN_ALT = THREE.MathUtils.degToRad(40);
@@ -99,6 +101,8 @@ export class Scene {
       uSunHours: { value: noLines },
       uHeights: { value: blank },
       uTop: { value: 0 },
+      uContours: { value: true },
+      uCell: { value: 1 },
     };
     this.fogMin = 0;
     this.mapSun = sun;
@@ -114,15 +118,32 @@ export class Scene {
       uniforms: this.skirtUniforms,
       side: THREE.DoubleSide,
     });
+    this.skyUniforms = {
+      uSky: { value: new THREE.Color() },
+      uHorizon: { value: new THREE.Color() },
+      uHaze: { value: new THREE.Color() },
+      uHorizonY: { value: 0 },
+    };
+    // drawn first and behind everything; with the clock off the page's paper shows instead
+    this.sky = new THREE.Mesh(
+      new THREE.PlaneGeometry(2, 2),
+      new THREE.ShaderMaterial({ vertexShader: skyVertex, fragmentShader: skyFragment, uniforms: this.skyUniforms, depthTest: false, depthWrite: false }),
+    );
+    this.sky.renderOrder = -1;
+    this.sky.frustumCulled = false;
+    this.sky.visible = false;
+    this.scene.add(this.sky);
+    this.ahead = new THREE.Vector3();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
     this.resize();
     this.renderer.setAnimationLoop(() => this.frame());
   }
 
   setPaper(paper, side, ink) {
-    this.uniforms.uPaper.value.set(paper);
-    this.skirtUniforms.uSide.value.set(side);
-    this.skirtUniforms.uLine.value.set(ink);
+    this.paper = paper;
+    this.side = side;
+    this.ink = ink;
+    this.setSky();
     this.renderer.setClearColor(paper);
   }
 
@@ -146,8 +167,38 @@ export class Scene {
     this.roam?.();
     // haze the far side of whatever is in view, like aerial perspective on a painted relief
     this.uniforms.uFogFar.value = Math.max(this.camera.position.distanceTo(this.controls.target) * 2.2, this.fogMin);
+    if (this.sky.visible) this.skyUniforms.uHorizonY.value = this.horizon();
     this.renderer.render(this.scene, this.camera);
     for (const fn of this.listeners) fn();
+  }
+
+  // where the horizon falls in the view, from -1 at its bottom to 1; above it when the camera
+  // looks straight down
+  horizon() {
+    this.camera.getWorldDirection(this.ahead);
+    this.ahead.y = 0;
+    if (this.ahead.lengthSq() < 1e-6) return 2;
+    return this.ahead.normalize().multiplyScalar(1e7).add(this.camera.position).project(this.camera).y;
+  }
+
+  // The haze and the sky follow the clock's sun: blue by day, warm as the sun gets low, deep
+  // blue at night. With the clock off the map sits on its paper
+  setSky() {
+    const sun = this.uniforms.uClock.value ? this.uniforms.uSun.value.y : null;
+    this.sky.visible = sun !== null;
+    this.skirtUniforms.uSide.value.set(this.side);
+    this.skirtUniforms.uLine.value.set(this.ink);
+    if (sun === null) return void this.uniforms.uPaper.value.set(this.paper);
+    const tones = matchMedia("(prefers-color-scheme: dark)").matches ? TONES.dark : TONES.paper;
+    const { sky, horizon, haze } = skyFor(sun, tones, this.paper);
+    this.skyUniforms.uSky.value.set(sky);
+    this.skyUniforms.uHorizon.value.set(horizon);
+    this.skyUniforms.uHaze.value.set(haze);
+    this.uniforms.uPaper.value.set(haze);
+    // the sheet's cut edge goes dark with the ground, or it would glow at night
+    const dark = 1 - this.uniforms.uDaylight.value;
+    this.skirtUniforms.uSide.value.lerp(this.uniforms.uPaper.value, dark);
+    this.skirtUniforms.uLine.value.lerp(this.uniforms.uPaper.value, dark);
   }
 
   setTerrain(dem, widthM, depthM, exag) {
@@ -169,13 +220,40 @@ export class Scene {
     this.heights.needsUpdate = true;
     this.uniforms.uHeights.value = this.heights;
     this.uniforms.uTop.value = dem.max;
+    this.uniforms.uCell.value = widthM / (dem.width - 1);
     this.sheet = { width: widthM, depth: depthM, cols: dem.width, rows: dem.height };
     this.mesh = new THREE.Mesh(terrainGeometry(dem, widthM, depthM), this.material);
     this.skirt = new THREE.Mesh(skirtGeometry(dem, widthM, depthM), this.skirtMaterial);
     this.scene.add(this.mesh, this.skirt);
+    this.shapeSheet(dem, widthM, depthM);
     this.extent = Math.max(widthM, depthM);
     this.controls.maxDistance = this.extent * 3.5;
     this.controls.minDistance = this.extent * 0.04;
+  }
+
+  // The sheet's shape takes about a second for a million heights, so it is worked out a few
+  // rows at a time and shown when whole. A sheet come back to has its own already
+  shapeSheet(dem, widthM, depthM) {
+    const attr = this.mesh.geometry.attributes.shape;
+    const show = () => {
+      attr.array.set(dem.shape);
+      attr.needsUpdate = true;
+    };
+    if (dem.shape) return show();
+    const grid = { H: dem.heights, w: dem.width, h: dem.height, dx: widthM / (dem.width - 1), dz: depthM / (dem.height - 1) };
+    const steps = stepsFor(grid.dx);
+    const out = new Float32Array(attr.array.length);
+    let row = 0;
+    const job = (this.shaping = (this.shaping || 0) + 1);
+    const work = () => {
+      if (job !== this.shaping) return;
+      const until = performance.now() + 8;
+      for (; row < grid.h && performance.now() < until; row += 4) shape(grid, steps, out, row, Math.min(row + 4, grid.h));
+      if (row < grid.h) return setTimeout(work);
+      dem.shape = out;
+      if (this.mesh.geometry.attributes.shape === attr) show();
+    };
+    work();
   }
 
   setTexture(tex) {
@@ -214,11 +292,13 @@ export class Scene {
     this.uniforms.uMaskOffset.value.fromArray(offset);
   }
 
-  // a detail tile shares every uniform with the sheet except its own basemap and lines
-  tileMaterial() {
+  // a detail tile shares every uniform with the sheet except its own basemap and lines, and
+  // the metres between its height samples
+  tileMaterial(cell) {
     const uniforms = {
       ...this.uniforms,
       uTile: { value: true },
+      uCell: { value: cell },
       uOwnTex: { value: false },
       uOwnLines: { value: false },
       uTileTex: { value: blank },
@@ -268,6 +348,10 @@ export class Scene {
     this.uniforms.uOverprint.value = OVERPRINTS.indexOf(name);
   }
 
+  setContours(on) {
+    this.uniforms.uContours.value = on;
+  }
+
   setSnow(on) {
     this.uniforms.uSnow.value = on;
   }
@@ -277,6 +361,7 @@ export class Scene {
     this.uniforms.uClock.value = Boolean(sun);
     this.uniforms.uSun.value = sun ? sun.dir : this.mapSun;
     this.uniforms.uDaylight.value = sun ? sun.daylight : 1;
+    this.setSky();
   }
 
   setHighlight(aspect, band) {

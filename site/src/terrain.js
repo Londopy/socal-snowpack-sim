@@ -41,6 +41,8 @@ export function terrainGeometry(dem, widthM, depthM) {
   for (let i = 0; i < uv.count; i++) uv.setY(i, 1 - uv.getY(i));
   geo.computeVertexNormals();
   geo.computeBoundingSphere();
+  // filled in by the scene once it has worked the shape out
+  geo.setAttribute("shape", new THREE.BufferAttribute(new Float32Array(pos.count * 2), 2));
   return geo;
 }
 

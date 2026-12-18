@@ -41,6 +41,9 @@ what appears on its GitHub release page.
 - The Mt. Baldy closure routes are drawn one by one, each in its colour with its number as on the
   Mt. Baldy closure routes maps, and listed by name under the switches. They show on the three-ranges map too,
   so the long ones can be followed from end to end.
+- Contour lines drawn from the terrain every 40 ft, heavier every 200 ft, with a switch. They are on unless a
+  link says `e=0`.
+- With the day clock on, the sky and haze follow the hour: blue by day, warm near sunrise and sunset, deep blue at night.
 - The latitude, longitude and elevation under the mouse, shown on the map.
 - Page views are counted with GoatCounter, which sets no cookies. About says what is sent.
 - An Hours of sun layer: the hours of direct sun each slope would get on the date in view if the sky were clear.
@@ -72,6 +75,11 @@ what appears on its GitHub release page.
 
 ### Changed
 
+- Steep ground is drawn a little darker, and on the painted relief gully floors and other closed-in ground get less
+  light, so cliffs, ribs and gullies read more clearly.
+- The satellite photo is shaded by the shape of the ground under it instead of by a fixed north-west light, which
+  had darkened whole faces such as Baldy Bowl.
+- Problem and freeze-thaw washes are a touch lighter in the sun and a touch bluer in shade, still within their legend colours.
 - The Mt. Baldy notice, the Closed area switch and the route notes follow Forest Order 05-01-26-16, which closes
   the area from December 21, 2026 through January 20, 2027. The notice says when the closure starts, then that the
   area is closed, then that it is open again, and comes back for anyone who dismissed the earlier one.

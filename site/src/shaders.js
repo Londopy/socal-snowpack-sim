@@ -7,7 +7,9 @@ export const OVERPRINTS = ["off", "all", "storm", "wind", "wet", "persistent", "
 
 export const vertex = /* glsl */ `
 uniform float uExag;
+attribute vec2 shape;
 varying vec3 vNormal;
+varying vec2 vShape;
 varying vec2 vUv;
 varying float vElev;
 varying float vDist;
@@ -15,6 +17,7 @@ varying vec2 vXZ;
 
 void main() {
   vUv = uv;
+  vShape = shape;
   vElev = position.y;
   vec3 p = vec3(position.x, position.y * uExag, position.z);
   vec4 world = modelMatrix * vec4(p, 1.0);
@@ -81,8 +84,11 @@ uniform vec4 uSheet;        // west, north, east and south edges of the sheet
 uniform sampler2D uSunHours; // hours of direct sun over the day, as a share of fourteen
 uniform sampler2D uHeights; // the sheet's own heights in metres, for cast shadows
 uniform float uTop;         // the highest of them
+uniform bool uContours;
+uniform float uCell;        // metres between this mesh's height samples
 
 varying vec3 vNormal;
+varying vec2 vShape;        // relief and enclosure, see shape.js
 varying vec2 vUv;
 varying float vElev;
 varying float vDist;
@@ -122,6 +128,47 @@ vec4 grid(sampler2D t, float aspect, float elev) {
   vec4 lo = mix(cell(t, a0, b0), cell(t, a0 + 1.0, b0), fa);
   vec4 hi = mix(cell(t, a0, b1), cell(t, a0 + 1.0, b1), fa);
   return mix(lo, hi, fb);
+}
+
+// steep ground is drawn darker, so cliffs and chute walls stand out: none of it under 25
+// degrees, all of steep from 55
+float steepTone(float slope, float steep) {
+  return 1.0 - steep * smoothstep(25.0, 55.0, slope);
+}
+
+// How much of a contour line covers the pixel: a line every 40 ft one pixel wide and every
+// 200 ft two. Each fades out before its lines crowd, the 40 ft ones from 13 pixels apart to 5
+// and the 200 ft ones from 20 to 10, so zooming out or tilting thins them instead of filling in
+float contour(float h) {
+  float feet = h * 3.28084;
+  // feet per pixel along the slope; fwidth would make lines across the diagonal wider
+  float across = length(vec2(dFdx(feet), dFdy(feet))) * uPixelRatio;
+  // flat ground has no line, and at a line's own height would divide 0 by 0. Nothing is drawn
+  // under 20 ft, which keeps the sea clear
+  if (across == 0.0 || feet < 20.0) return 0.0;
+  float thin = clamp(1.0 - abs(fract(feet / 40.0 + 0.5) - 0.5) * 40.0 / across, 0.0, 1.0);
+  float thick = clamp(1.5 - abs(fract(feet / 200.0 + 0.5) - 0.5) * 200.0 / across, 0.0, 1.0);
+  // heights 150 to 300 m apart are too coarse to carry a 40 ft step on gentle ground
+  float near = 1.0 - smoothstep(150.0, 300.0, uCell);
+  return near * max(thin * smoothstep(5.0, 13.0, 40.0 / across), thick * smoothstep(10.0, 20.0, 200.0 / across));
+}
+
+float lightness(vec3 c) {
+  return (max(max(c.r, c.g), c.b) + min(min(c.r, c.g), c.b)) / 2.0;
+}
+
+// A wash over snow in the sun goes toward white, by at most a tenth of its lightness, and one
+// out of the sun toward the blue of the sky, by a twentieth of its chroma at the same
+// lightness. Worked on the colour as shown, so the washes still match the legend; the blue has
+// to stay that small to keep a purple wash's hue within a few degrees
+vec3 snowLight(vec3 c, float shade, float day) {
+  vec3 g = pow(c, vec3(1.0 / 2.2));
+  float l = lightness(g);
+  g = mix(g, vec3(1.0), 0.1 * smoothstep(0.75, 1.0, shade) * min(l / max(1.0 - l, 1e-4), 1.0));
+  l = lightness(g);
+  float chroma = max(max(g.r, g.g), g.b) - min(min(g.r, g.g), g.b);
+  vec3 cool = max(g + 0.05 * day * (1.0 - smoothstep(0.0, 0.2, shade)) * chroma * vec3(-0.45, -0.1, 0.55), 0.0);
+  return pow(cool * l / max(lightness(cool), 1e-4), vec3(2.2));
 }
 
 float lines(vec2 p, vec2 dir, float spacing, float width) {
@@ -172,6 +219,7 @@ void main() {
   float perPixel = texelsPerPixel(uOwnLines ? vUv : suv, uOwnLines ? textureSize(uTileLines, 0) : textureSize(uLines, 0));
   float skiPerPixel = texelsPerPixel(uOwnSki ? vUv : suv, uOwnSki ? textureSize(uTileSki, 0) : textureSize(uSki, 0));
   float closurePerPixel = texelsPerPixel(uOwnClosure ? vUv : suv, uOwnClosure ? textureSize(uTileClosure, 0) : textureSize(uClosure, 0));
+  float line = contour(vElev);
   if (uTile) {
     if (vXZ.x < uSheet.x || vXZ.y < uSheet.y || vXZ.x > uSheet.z || vXZ.y > uSheet.w) discard;
   } else if (uMasked && texture2D(uMask, vUv * uMaskScale + uMaskOffset).r > 0.5) {
@@ -186,6 +234,14 @@ void main() {
   float shade = clamp(dot(n, uSun), 0.0, 1.0) * sun;
   float lit = pow(shade, 0.85);
   vec3 shadow = srgb(vec3(0.31, 0.37, 0.53));
+  // with the sun down steep ground is only a little darker, so the night relief stays readable
+  float tone = steepTone(slope, uClock ? mix(0.08, 0.22, uDaylight) : 0.22);
+  float closed = vShape.y;
+  // the slope, aspect and sun colours go over the relief as it was, so they match their legends
+  if (uLayer >= 4) {
+    tone = 1.0;
+    closed = 0.0;
+  }
   vec3 col;
 
   if (uLayer == 3) {
@@ -202,10 +258,19 @@ void main() {
     float detail = 1.0;
     if (uOwnTex) detail = mix(1.0, texture2D(uTileTex, vUv).r * 1.45, 0.45);
     else if (uHasLidar) detail = mix(1.0, texture2D(uLidar, suv).r * 1.45, 0.45);
-    col = mix(shadow, warm, 0.2 + 0.8 * lit) * detail;
+    // closed-in ground loses light, not colour, so it goes no darker than the shadow colour
+    col = mix(shadow, warm, (0.2 + 0.8 * lit) * max(1.0 - 1.6 * closed, 0.0)) * detail * tone;
   } else {
     vec3 t = uOwnTex ? texture2D(uTileTex, vUv).rgb : texture2D(uTex, suv).rgb;
-    col = t * (0.72 + 0.42 * lit);
+    if (uLayer == 1) {
+      // The photo has its own light in it, so a second one would only darken whole faces. It
+      // is shaded by the ground's shape instead: lighter and darker where the fine shape
+      // leaves the broad one, darker where steep or closed in. The clock's sun still falls on it
+      float form = 2.0 * clamp(0.5 + vShape.x, 0.0, 1.0) * tone * (1.0 - 0.6 * vShape.y);
+      col = t * form * (uClock ? 0.72 + 0.42 * lit : 1.0);
+    } else {
+      col = t * mix(0.85, 1.0, 0.2 + 0.8 * lit);
+    }
   }
 
   if (uLayer == 4) {
@@ -255,6 +320,7 @@ void main() {
     float iceAllDay = smoothstep(0.7, 0.9, B.y) * (1.0 - cycled);
     // washes shaded with the ground under them, so the slope still reads through
     float light = 0.55 + 0.55 * lit;
+    float day = uClock ? uDaylight : 1.0;
     if (uClock) {
       // illustration only: the model knows a slope thawed and refroze that day, not when, so
       // slopes it flags soften while the real sun is on them and are frozen the rest of the day
@@ -262,11 +328,11 @@ void main() {
       float soft = thawed * smoothstep(0.25, 0.5, dot(n, uSun) * sun) * smoothstep(0.3, 0.7, uDaylight);
       float frozen = max(thawed * (1.0 - soft), iceAllDay);
       col = mix(col, srgb(vec3(0.93, 0.86, 0.72)) * (0.55 + 0.5 * lit), soft * cover * 0.6);
-      col = mix(col, uFreezeColor[2] * light, frozen * cover * 0.5);
+      col = mix(col, snowLight(uFreezeColor[2] * light, shade, day), frozen * cover * 0.5);
     } else {
-      col = mix(col, uFreezeColor[0] * light, corn * cover * 0.7);
-      col = mix(col, uFreezeColor[1] * light, cycled * (1.0 - corn) * cover * 0.5);
-      col = mix(col, uFreezeColor[2] * light, iceAllDay * cover * 0.55);
+      col = mix(col, snowLight(uFreezeColor[0] * light, shade, day), corn * cover * 0.7);
+      col = mix(col, snowLight(uFreezeColor[1] * light, shade, day), cycled * (1.0 - corn) * cover * 0.5);
+      col = mix(col, snowLight(uFreezeColor[2] * light, shade, day), iceAllDay * cover * 0.55);
     }
   }
 
@@ -286,7 +352,7 @@ void main() {
       vec3 pc = vec3(0.0);
       for (int i = 0; i < 4; i++) if (i == k) pc = uProblemColor[i];
       // a wash in the problem's colour, shaded with the ground, twice as strong once elevated
-      col = mix(col, pc * (0.55 + 0.55 * lit), show * (v >= uElevated ? 0.6 : 0.3));
+      col = mix(col, snowLight(pc * (0.55 + 0.55 * lit), shade, uClock ? uDaylight : 1.0), show * (v >= uElevated ? 0.6 : 0.3));
     }
   }
 
@@ -295,6 +361,19 @@ void main() {
     float lo = BAND0 + uHighlight.y * BANDW;
     bool inside = da < 22.5 && vElev >= lo && vElev < lo + BANDW && slope >= 25.0;
     col = inside ? mix(col, srgb(vec3(0.76, 0.27, 0.18)), 0.55) : mix(col, vec3(dot(col, vec3(0.33))), 0.35);
+  }
+
+  // the topo map has contours of its own
+  if (uContours && uLayer != 2) {
+    float dusk = uClock ? mix(0.5, 1.0, uDaylight) : 1.0;
+    if (uLayer == 1) {
+      // near-white over the photo, where brown is lost, and mixed as the screen shows it:
+      // in linear light a white line at this strength comes out nearly solid
+      vec3 shown = pow(col, vec3(1.0 / 2.2));
+      col = pow(mix(shown, vec3(0.96, 0.95, 0.9) * dusk, line * 0.4), vec3(2.2));
+    } else {
+      col = mix(col, srgb(vec3(0.36, 0.22, 0.12)) * dusk, line * (uLayer == 3 ? 0.45 : 0.55));
+    }
   }
 
   vec3 ln = uOwnLines ? texture2D(uTileLines, vUv).rgb : texture2D(uLines, suv).rgb;
@@ -372,6 +451,30 @@ void main() {
     hours += uHoursEach * direct(h, uSuns[i]) * smoothstep(0.0, 0.02, dot(n, uSuns[i]));
   }
   gl_FragColor = vec4(vec3(hours / ${SUN_FULL_H}.0), 1.0);
+}
+`;
+
+// the sky behind the terrain: the horizon's colour at the horizon, rising to the sky's, and
+// the haze's below it, where the ground runs out
+export const skyVertex = /* glsl */ `
+varying float vY;
+void main() {
+  vY = position.y;
+  gl_Position = vec4(position.xy, 1.0, 1.0);
+}
+`;
+
+export const skyFragment = /* glsl */ `
+uniform vec3 uSky;
+uniform vec3 uHorizon;
+uniform vec3 uHaze;
+uniform float uHorizonY;    // where the horizon is, from -1 at the bottom of the view to 1
+varying float vY;
+void main() {
+  float up = vY - uHorizonY;
+  vec3 col = up > 0.0 ? mix(uHorizon, uSky, smoothstep(0.0, 0.7, up)) : mix(uHorizon, uHaze, smoothstep(0.0, 0.12, -up));
+  gl_FragColor = vec4(col, 1.0);
+  #include <colorspace_fragment>
 }
 `;
 
