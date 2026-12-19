@@ -37,7 +37,7 @@ and runs courses.</p>
   of its own. As you zoom in, finer ground rises out of the coarser ground it replaces instead of snapping in, and its
   photo or map fades in over the coarser one; zooming out, the finer ground settles back first. On 1 m ground the
   shading of closed-in ground reaches down to runnels and rock steps a few metres across. Snow is drawn on ground up to
-  about 52&deg; and on none past 62&deg;; close in that is judged over a metre or two, so a cliff band in a snowy slope
+  about 52&deg; and on none past 62&deg;; close in that is judged over a few metres, so a cliff band in a snowy slope
   shows bare.</li>
   <li><b>Contour lines:</b> drawn from the terrain every 40 ft, with a heavier line every 200 ft. They thin out as you
   zoom out or tilt, before they run together. They follow a smooth surface through the heights, so they curve where

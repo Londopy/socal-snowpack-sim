@@ -31,7 +31,7 @@ export function onContour(at, x, z, level, e, reach) {
 export class ContourLabels {
   // ground is { at(x, z), under(clientX, clientY), hidden(x, h, z), cell(x, z) }: the height at
   // a point, the ground under a point on screen, whether a point is behind a ridge, and the
-  // metres between the height samples drawn there
+  // metres the slope drawn there is read over
   constructor(box, scene, ground) {
     this.box = box;
     this.scene = scene;

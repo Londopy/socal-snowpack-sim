@@ -223,6 +223,7 @@ export class Tiles {
     this.line = Promise.resolve();
     this.still = matchMedia("(prefers-reduced-motion: reduce)").matches;
     this.patched = null;
+    this.late = [];
     this.half = [place.width / 2, place.depth / 2];
     this.ground = (x, z) => heightAt(place.dem, x / place.width + 0.5, z / place.depth + 0.5);
     this.group = new THREE.Group();
@@ -338,6 +339,8 @@ export class Tiles {
   }
 
   show(out) {
+    // a basemap a hidden tile replaced may still be fading out on the tiles drawn over it
+    this.late = this.late.filter(([tex, at]) => this.now < at || (tex.dispose(), false));
     if (!this.still) out = this.sink(out);
     const shown = out.map((t) => t.key).join(" ");
     if (shown !== this.shown) {
@@ -360,12 +363,15 @@ export class Tiles {
       this.changed?.();
     }
     const ease = (m) => m * m * (3 - 2 * m);
+    // a tile's share of its own surface heads for 0 while it sinks and 1 otherwise, from
+    // wherever it is, so turning back mid-way does not jump
+    const step = Math.min(this.now - (this.shownAt ?? this.now), 100) / MORPH_MS;
+    this.shownAt = this.now;
     this.lenders = [];
     for (const t of out) {
       t.drawnAt = this.now;
-      const m = t.morphAt ? Math.min((this.now - t.morphAt) / MORPH_MS, 1) : 1;
-      if (m === 1) t.morphAt = 0;
-      t.mesh.material.uniforms.uMorph.value = t.sinkAt ? 1 - ease(Math.min((this.now - t.sinkAt) / MORPH_MS, 1)) : ease(m);
+      t.morph = t.sinking ? Math.max(t.morph - step, 0) : Math.min(t.morph + step, 1);
+      t.mesh.material.uniforms.uMorph.value = ease(t.morph);
       if (t.fadeAt) {
         const f = Math.min((this.now - t.fadeAt) / MORPH_MS, 1);
         this.scene.fadeTile(t.mesh.material, ease(f));
@@ -387,10 +393,10 @@ export class Tiles {
   // A tile newly drawn where the one above it was rises out of that one's surface, and its
   // basemap comes in over the part of that one's it covers
   arrive(t, before) {
-    t.morphAt = 0;
+    t.morph = 1;
     const up = this.tiles.get(`${t.z - 1}/${t.x >> 1}/${t.y >> 1}`);
     if (this.still || !before.has(up)) return;
-    if (t.rises) t.morphAt = this.now;
+    if (t.rises) t.morph = 0;
     const from = this.scene.tileTexture(up.mesh.material);
     const tex = t.tex.get(this.layer);
     if (!from || !tex) return;
@@ -428,14 +434,14 @@ export class Tiles {
       }
       waiting.add(t);
       for (const d of finer) {
-        d.sinkAt ||= t.dueAt;
+        d.sinking = true;
         d.usedAt = this.now;
         sinking.add(d);
         next.push(d);
       }
     }
     for (const t of this.waiting || []) if (!waiting.has(t)) t.dueAt = 0;
-    for (const d of this.drawn) if (!sinking.has(d)) d.sinkAt = 0;
+    for (const d of this.drawn) if (!sinking.has(d)) d.sinking = false;
     this.waiting = waiting;
     return next;
   }
@@ -637,11 +643,13 @@ export class Tiles {
         tex.dispose();
         return;
       }
-      // it comes in over whatever the tile shows, which if its own is let go once it has
+      // the new basemap fades in over what the tile shows now; if that is its own texture,
+      // it is freed when the fade ends. A hidden tile's may be fading out on the tiles over it
       const from = t.mesh.visible && !this.still ? this.scene.tileTexture(t.mesh.material) : null;
       this.faded(t);
-      if (from) t.old = t.tex.get(layer);
-      else t.tex.get(layer)?.dispose();
+      const old = t.tex.get(layer);
+      if (from) t.old = old;
+      else if (old) this.late.push([old, this.now + MORPH_MS]);
       t.tex.set(layer, tex);
       t.blurry = photo && tex instanceof THREE.CanvasTexture;
       t.borrowed = false;
@@ -785,6 +793,7 @@ export class Tiles {
 
   dispose() {
     this.disposed = true;
+    for (const [tex] of this.late) tex.dispose();
     for (const t of [...this.tiles.values()]) this.release(t);
     this.scene.scene.remove(this.group);
     this.scene.setMask(null);

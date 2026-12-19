@@ -64,10 +64,10 @@ test("a few rows at a time gives the same as one pass", () => {
   assert.deepEqual(parts, whole);
 });
 
-test("a runnel a few metres across closes in 1 m ground, and even 1 m ground stays open", () => {
-  // 1.5 m deep and about 4 m across, running down a 30 degree slope
-  const runnel = grid(80, 80, 1, (x, z) => 2000 + 0.58 * z - 1.5 * Math.exp(-(((x - 40) / 1.5) ** 2)));
+test("a runnel a metre or two across closes in 1 m ground, and even 1 m ground stays open", () => {
+  // 0.6 m deep and under 2 m across, running down a 30 degree slope: 4 m steps pass over it
+  const runnel = grid(80, 80, 1, (x, z) => 2000 + 0.58 * z - 0.6 * Math.exp(-(((x - 40) / 0.6) ** 2)));
   const even = grid(80, 80, 1, (x, z) => 2000 + 0.58 * z + 0.05 * Math.sin(x * 2.1) * Math.sin(z * 1.7));
-  assert.ok(at(runnel, shapeOf(runnel), 40, 40).enclosure > 0.15, `runnel ${at(runnel, shapeOf(runnel), 40, 40).enclosure}`);
+  assert.ok(at(runnel, shapeOf(runnel), 40, 40).enclosure > 0.2, `runnel ${at(runnel, shapeOf(runnel), 40, 40).enclosure}`);
   assert.ok(at(even, shapeOf(even), 40, 40).enclosure < 0.02, `even ${at(even, shapeOf(even), 40, 40).enclosure}`);
 });
