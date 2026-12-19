@@ -46,6 +46,7 @@ what appears on its GitHub release page.
   so the long ones can be followed from end to end.
 - Contour lines drawn from the terrain every 40 ft, heavier every 200 ft, with a switch. They are on unless a
   link says `e=0`.
+- The 200 ft contour lines carry their elevation in feet once the map stands still.
 - With the day clock on, the sky and haze follow the hour: blue by day, warm near sunrise and sunset, deep blue at night.
 - The latitude, longitude and elevation under the mouse, shown on the map.
 - Page views are counted with GoatCounter, which sets no cookies. About says what is sent.
@@ -87,6 +88,12 @@ what appears on its GitHub release page.
   coarser sheet under it.
 - Finer ground rises out of the ground it replaces over a third of a second instead of snapping in. Not with
   reduced motion.
+- Zooming out, finer ground settles onto the coarser ground before the swap, and a tile's photo or map fades in
+  over the one it replaces. Not with reduced motion.
+- Round Mt. Baldy the lidar hillshade stays on closer in than its image goes, with the detail of the 1 m ground
+  added to it, on the relief and lidar layers.
+- Close in, snow is left off cliff bands a few metres high, and the shading of closed-in ground reaches runnels
+  and rock steps a few metres across.
 - Sharper terrain keeps the USGS blocks it has loaded on the device, skips the 1 m level where no lidar has been
   flown, and asks again for an air photo that failed while its tile is still in view.
 - The satellite photo is shaded by the shape of the ground under it instead of by a fixed north-west light, which
@@ -107,6 +114,7 @@ what appears on its GitHub release page.
 
 ### Fixed
 
+- Seen from straight above, hairline gaps no longer show where a tile meets one of coarser ground.
 - The lifts of a tubing hill and an alpine slide in Big Bear are no longer drawn as ski lifts.
 - Names of campsites, trailheads, peaks and runs on the far side of a ridge no longer show through it.
 - Trails are wider, with a pale edge, so they stand out on snow.

@@ -5,6 +5,8 @@
 const LIGHT = [-0.5, 0.70711, -0.5];
 const DIRS = Array.from({ length: 6 }, (_, d) => [Math.cos((d * Math.PI) / 3), Math.sin((d * Math.PI) / 3)]);
 const REACH = [1, 2, 4, 8];
+// lidar speckle stands this far above ground that is really even
+const SPECKLE_M = 0.15;
 
 // For cells `cell` metres wide: k, the cells in a step of about 4 m, which slope and enclosure
 // are read in so that 1 m ground gives the same answers as 4 m ground; and how many cells
@@ -21,6 +23,8 @@ export function stepsFor(cell) {
 // stand out whichever way the face under them points; and enclosure, 0 on open ground and more
 // where the ground round the sample rises above the plane of its slope. Enclosure takes the
 // highest lift at 1, 2, 4 and 8 steps of k in each of 6 directions, as the sine of its angle.
+// Where a step is several cells it looks 1 and 2 cells out as well, for the runnels and rock
+// steps a few metres across that fine ground has and coarse ground cannot show.
 // A grid is { H, w, h, dx, dz } with dx and dz the metres between samples, and beyond(i, j)
 // for a height off its edge; without one the edge sample stands in
 export function shape(grid, { k, fine, broad }, out, j0 = 0, j1 = grid.h) {
@@ -54,6 +58,11 @@ export function shape(grid, { k, fine, broad }, out, j0 = 0, j1 = grid.h) {
           const az = (qz - j) * dz;
           const high = m < 4 ? between(qx, qz) : at(qx, qz);
           most = Math.max(most, (high - here - ex * ax - ez * az) / Math.hypot(ax, az));
+        }
+        for (let m = 1; m < k && m <= 2; m++) {
+          const ax = cx * m * dx;
+          const az = cz * m * dz;
+          most = Math.max(most, (between(i + cx * m, j + cz * m) - here - ex * ax - ez * az - SPECKLE_M) / Math.hypot(ax, az));
         }
         sum += most / Math.sqrt(1 + most * most);
       }

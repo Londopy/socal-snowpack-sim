@@ -24,7 +24,8 @@ and runs courses.</p>
   scale as you close in.</li>
   <li><b>Lidar hillshade:</b> in a peak view, the lidar hillshade rendered by the USGS 3DEP elevation service, which uses 1 m
   lidar wherever it has been flown; the painted relief borrows its fine detail. On the three-ranges map only the ground
-  round Mt. Baldy has a lidar image, so elsewhere the same grey shading is worked out from the terrain on screen.</li>
+  round Mt. Baldy has a lidar image, so elsewhere the same grey shading is worked out from the terrain on screen.
+  Closer in than that image goes, it is kept and the fine detail of the 1 m ground is added to it.</li>
   <li><b>Satellite and topo:</b> USGS National Map imagery and topo basemaps, loaded live.</li>
   <li><b>How the ground is drawn:</b> steep ground is a little darker, so cliffs and chute walls stand out, and on the
   painted relief ground closed in by higher ground, such as a gully floor, gets less light. The satellite photo is
@@ -33,10 +34,15 @@ and runs courses.</p>
   bluer in shade. With the day clock on, the sky follows the hour, and near the middle of the view shadows are cast by
   the ground on screen, down to a chute wall a few metres high; further out they come from coarser terrain. Slope and
   light are worked out for each pixel from the heights, and ground of a few metres a sample or finer carries a hillshade
-  of its own. As you zoom in, finer ground rises out of the coarser ground it replaces instead of snapping in.</li>
+  of its own. As you zoom in, finer ground rises out of the coarser ground it replaces instead of snapping in, and its
+  photo or map fades in over the coarser one; zooming out, the finer ground settles back first. On 1 m ground the
+  shading of closed-in ground reaches down to runnels and rock steps a few metres across. Snow is drawn on ground up to
+  about 52&deg; and on none past 62&deg;; close in that is judged over a few metres, so a cliff band in a snowy slope
+  shows bare.</li>
   <li><b>Contour lines:</b> drawn from the terrain every 40 ft, with a heavier line every 200 ft. They thin out as you
   zoom out or tilt, before they run together. They follow a smooth surface through the heights, so they curve where
-  the terrain's facets would kink them. The topo map has its own, so it gets none. Only as good as the terrain
+  the terrain's facets would kink them. Once the map stands still the 200 ft lines get their elevation in feet,
+  where there is room. The topo map has its own, so it gets none. Only as good as the terrain
   under them: about 8 m on most ground, finer round Mt. Baldy.</li>
   <li><b>Routes</b> (on the Mt. Baldy sheet and the three-ranges map): the 11 approaches that stay outside the Mt. Baldy area closure, each in its own colour with its number. The list under the switches names them, and so does pointing at a number on the map. Forest Order
   05-01-26-16 closes the area from Dec 21, 2026 through Jan 20, 2027. An earlier order, 05-01-26-15, ran from Dec 1,

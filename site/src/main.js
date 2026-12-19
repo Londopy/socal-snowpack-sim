@@ -20,6 +20,7 @@ import { buildSearch } from "./search.js";
 import { PathLayer, metresBetween, trace } from "./path.js";
 import { buildMeasure } from "./measure.js";
 import { buildTrack } from "./track.js";
+import { ContourLabels } from "./contours.js";
 import { sunAt, sunSamples, sunTimes, tempAt, clockLabel, timeLabel } from "./sun.js";
 import { SUN_SAMPLES } from "./shaders.js";
 import { Slide } from "./slide.js";
@@ -67,6 +68,7 @@ let paths;
 let measure;
 let track;
 let current;
+let contourLabels;
 let loadToken = 0;
 let abort = null;
 const texCache = new Map();
@@ -1579,6 +1581,7 @@ async function showPlace(place, cam) {
     tiles = new Tiles(scene, place, tileReport, baked, sharp);
     tiles.changed = () => {
       liftMarkers();
+      contourLabels.stale();
       retraceSoon();
     };
     scene.roam = region ? roam : () => tiles.update();
@@ -2361,6 +2364,12 @@ async function boot() {
   buildMapKeys();
   paths = new PathLayer($("paths"));
   paths.behind = (s) => behindGround(current.dem, current.width, current.depth, scene.uniforms.uExag.value, scene.camera.position, { x: s.x, y: s.h, z: s.z });
+  contourLabels = new ContourLabels($("contour-labels"), scene, {
+    at: groundAt,
+    under: groundUnder,
+    hidden: (x, h, z) => behindGround(current.dem, current.width, current.depth, scene.uniforms.uExag.value, scene.camera.position, { x, y: h, z }),
+    cell: (x, z) => tiles?.cellAt(x, z) ?? scene.uniforms.uCell.value,
+  });
   measure = buildMeasure({
     $,
     map: scene.canvas,
@@ -2393,6 +2402,9 @@ async function boot() {
   scene.onFrame(() => {
     tick();
     updateMarkers();
+    // the topo map has its own lines and its own numbers on them
+    $("contour-labels").classList.toggle("on-photo", state.layer === "imagery");
+    contourLabels.update(Boolean(current) && state.contours && state.layer !== "topo", current);
     paths.update(scene);
     updateScale();
     updateTilt();

@@ -61,6 +61,9 @@ uniform bool uOwnTex;
 uniform bool uOwnLines;
 uniform sampler2D uTileTex;
 uniform vec4 uTexPart; // the part of uTileTex this tile shows: offset, then size
+uniform sampler2D uFromTex; // what the tile showed before uTileTex, and the part of it
+uniform vec4 uFromPart;
+uniform float uTexFade;     // 0 while it still shows that, 1 once uTileTex has taken over
 uniform sampler2D uTileLines;
 uniform sampler2D uLines;   // how near the closest road (r) and trail (g) is, see lines.js
 uniform vec2 uShow;         // roads, trails
@@ -94,7 +97,7 @@ uniform float uCell;        // metres between this mesh's height samples
 // its height (a) in a texture, read from uMask: the sheet keeps its mask there and a tile
 // its ground, and the shader only ever reads one of the two
 uniform bool uOwnGround;
-uniform vec2 uGround;       // nodes across that texture, and the height its heights are above
+uniform vec3 uGround;       // nodes across that texture, the height its heights are above, metres a node
 uniform float uMorph;       // 0 as a tile takes over from the coarser one above, 1 once settled
 uniform sampler2D uFine;    // heights of the tiles round the middle of the view, for shadows
 uniform vec4 uFineBox;      // its west and north edges, its width in metres and in nodes; no width for none
@@ -224,6 +227,26 @@ float smoothHeight(vec2 uv) {
   return mix(across.y, across.x, w0.y + w1.y);
 }
 
+// A tile's basemap, coming in over the one it showed before
+vec4 basemap(vec2 uv) {
+  vec4 now = texture2D(uTileTex, uv * uTexPart.zw + uTexPart.xy);
+  if (uTexFade >= 1.0) return now;
+  return mix(texture2D(uFromTex, uv * uFromPart.zw + uFromPart.xy), now, uTexFade);
+}
+
+// The slope in degrees over a metre or two of a tile's own heights. The slope the layers
+// class is read over several metres, which smooths away a cliff band a few metres high
+float closeSlope(vec2 uv) {
+  float reach = uGround.z < 1.5 ? 2.0 : 1.0;
+  vec2 p = uv * (uGround.x - 1.0);
+  vec2 lo = max(p - reach, 0.0);
+  vec2 hi = min(p + reach, uGround.x - 1.0);
+  vec2 c = (p + 0.5) / uGround.x;
+  float east = texture2D(uMask, vec2((hi.x + 0.5) / uGround.x, c.y)).a - texture2D(uMask, vec2((lo.x + 0.5) / uGround.x, c.y)).a;
+  float south = texture2D(uMask, vec2(c.x, (hi.y + 0.5) / uGround.x)).a - texture2D(uMask, vec2(c.x, (lo.y + 0.5) / uGround.x)).a;
+  return degrees(atan(length(vec2(east / (hi.x - lo.x), south / (hi.y - lo.y))) / uGround.z));
+}
+
 // How much direct sun reaches a point: march toward the sun over the sheet's height grid.
 // The sheet is coarse, so the ray starts on it too. Round the middle of the view the first
 // stretch of the ray is checked against the tiles' own heights instead, which is where a
@@ -270,7 +293,8 @@ float sunlight(vec2 uv, float h) {
 void main() {
   // a tile keeps to the sheet, and borrows the sheet's basemap and lines until its own arrive
   vec2 suv = uTile ? (vXZ - uSheet.xy) / (uSheet.zw - uSheet.xy) : vUv;
-  vec2 tuv = vUv * uTexPart.zw + uTexPart.xy;
+  // a tile showing part of a coarser tile's image has finer ground than the image does
+  bool lent = uOwnTex && uTexPart.z < 1.0;
   // derivatives have to be taken before a discard
   float perPixel = texelsPerPixel(uOwnLines ? vUv : suv, uOwnLines ? textureSize(uTileLines, 0) : textureSize(uLines, 0));
   float skiPerPixel = texelsPerPixel(uOwnSki ? vUv : suv, uOwnSki ? textureSize(uTileSki, 0) : textureSize(uSki, 0));
@@ -296,6 +320,10 @@ void main() {
   vec3 nt = normalize(vec3(n.x, n.y * uExag, n.z));
   float slope = degrees(acos(clamp(nt.y, -1.0, 1.0)));
   float aspect = mod(degrees(atan(n.x, -n.z)) + 360.0, 360.0);
+  // snow lies on ground up to 52 degrees and on none past 62, by the steepest the ground is
+  // close by, so a cliff band in a slope that holds snow is bare
+  float steepest = uOwnGround && uCell < 6.0 ? max(slope, mix(slope, closeSlope(vUv), uMorph)) : slope;
+  float holds = 1.0 - smoothstep(52.0, 62.0, steepest);
   float sun = uClock ? sunlight(suv, vElev) : 1.0;
   float shade = clamp(dot(n, uSun), 0.0, 1.0) * sun;
   float lit = pow(shade, 0.85);
@@ -314,23 +342,23 @@ void main() {
     // the lidar hillshade where a sheet or tile has one, else the same look from the terrain itself
     float g = 0.1 + 0.9 * pow(shade, 0.9);
     if (uOwnTex || uHasTex) {
-      float raw = uOwnTex ? texture2D(uTileTex, tuv).r : texture2D(uTex, suv).r;
+      float raw = uOwnTex ? basemap(vUv).r : texture2D(uTex, suv).r;
       g = pow(clamp((raw - 0.28) / 0.66, 0.0, 1.0), 1.15);
     }
-    // a tile drawn under the sheet's coarser image adds the fine detail of its own ground
-    if (fineShade >= 0.0 && !uOwnTex) g = clamp(g * mix(1.0, fineShade * 1.45, 0.45), 0.0, 1.0);
+    // a tile drawn under a coarser image adds the fine detail of its own ground
+    if (fineShade >= 0.0 && (!uOwnTex || lent)) g = clamp(g * mix(1.0, fineShade * 1.45, lent ? 0.3 : 0.45), 0.0, 1.0);
     col = mix(srgb(vec3(0.17, 0.19, 0.26)), srgb(vec3(0.95, 0.95, 0.92)), g);
   } else if (uLayer == 0 || !(uHasTex || uOwnTex)) {
     vec3 base = ramp(vElev);
     vec3 warm = mix(base, srgb(vec3(0.96, 0.88, 0.62)), smoothstep(0.62, 1.0, shade) * 0.4);
     float detail = 1.0;
-    if (uOwnTex) detail = mix(1.0, texture2D(uTileTex, tuv).r * 1.45, 0.45);
+    if (uOwnTex) detail = mix(1.0, basemap(vUv).r * 1.45, 0.45) * (lent && fineShade >= 0.0 ? mix(1.0, fineShade * 1.45, 0.3) : 1.0);
     else if (fineShade >= 0.0) detail = mix(1.0, fineShade * 1.45, 0.45);
     else if (uHasLidar) detail = mix(1.0, texture2D(uLidar, suv).r * 1.45, 0.45);
     // closed-in ground loses light, not colour, so it goes no darker than the shadow colour
     col = mix(shadow, warm, (0.2 + 0.8 * lit) * max(1.0 - 1.6 * closed, 0.0)) * detail * tone;
   } else {
-    vec3 t = uOwnTex ? texture2D(uTileTex, tuv).rgb : texture2D(uTex, suv).rgb;
+    vec3 t = uOwnTex ? basemap(vUv).rgb : texture2D(uTex, suv).rgb;
     if (uLayer == 1) {
       // The photo has its own light in it, so a second one would only darken whole faces. It
       // is shaded by the ground's shape instead: lighter and darker where the fine shape
@@ -376,14 +404,14 @@ void main() {
   // the hours-of-sun layer is a reading of the ground, which snow would only hide
   if (uSnow && uLayer != 6) {
     float swe = A.x * onModel;
-    float cover = smoothstep(12.0, 45.0, swe) * (1.0 - smoothstep(52.0, 62.0, slope));
+    float cover = smoothstep(12.0, 45.0, swe) * holds;
     vec3 snow = mix(srgb(vec3(0.43, 0.50, 0.70)), srgb(vec3(0.99, 0.99, 0.97)), pow(shade, 1.3));
     if (B.y > 0.5 && uLayer == 0) snow = mix(snow, srgb(vec3(0.70, 0.80, 0.90)) * (0.6 + 0.5 * lit), 0.35);
     col = mix(col, snow, cover * (uLayer == 0 ? 1.0 : 0.85));
   }
 
   if (uOverprint == 6) {
-    float cover = smoothstep(12.0, 45.0, A.x * onModel) * (1.0 - smoothstep(52.0, 62.0, slope));
+    float cover = smoothstep(12.0, 45.0, A.x * onModel) * holds;
     float cycled = smoothstep(0.35, 0.65, B.z);
     float corn = smoothstep(0.35, 0.65, B.w);
     float iceAllDay = smoothstep(0.7, 0.9, B.y) * (1.0 - cycled);
